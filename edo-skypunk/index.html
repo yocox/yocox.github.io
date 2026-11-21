@@ -398,7 +398,7 @@ function loadAssets(){
   for(let i=0;i<4;i++)tryImg('vine_'+pad(i+1),im=>{const s=prepSprite(im);if(!s)return;const c=i%4,r=Math.floor(i/4),sc=Math.min((CW-6)/s.w,(CW-6)/s.h),dw=s.w*sc,dh=s.h*sc;
     cg.clearRect(c*CW,r*CW,CW,CW);cg.drawImage(s.cv,s.x0,s.y0,s.w,s.h,c*CW+(CW-dw)/2,(i===1||i===2)?r*CW+3:r*CW+CW-3-dh,dw,dh);cardTex.needsUpdate=true});
   // the player, painted from behind: straight, banking left, banking right
-  ['back','left','right'].forEach((n,i)=>tryImg('player_'+n,im=>putPlayer(i,im)));
+  ['back','left','right','up','down','upleft','upright','downleft','downright'].forEach((n,i)=>tryImg('player_'+n,im=>{if(putPlayer(i,im)){plHave[i]=true;if(i===0)usePlayerSprite()}}));   // same order as PLAYER_VIEWS
   // prop cards; a slot without a painting borrows one that loaded
   const got=[];let left=16;
   const done=()=>{if(--left>0||!got.length)return;for(let i=0;i<16;i++)if(!got.includes(i)){const j=24+got[i%got.length],k=24+i;
@@ -776,8 +776,22 @@ M.leaf=new THREE.MeshBasicMaterial({map:spTex,vertexColors:true,alphaTest:.5,sid
 M.leaf.onBeforeCompile=sh=>{sh.uniforms.uTint=spTint;sh.fragmentShader='uniform vec3 uTint;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb*=uTint;')
   .replace('#include <alphatest_fragment>',`{vec2 l=fract(vMapUv*vec2(${SPC}.,${SPR}.))-.5;float an=atan(l.y,l.x);if(length(l)*2.>.8+.1*sin(an*5.)+.06*sin(an*11.+1.))discard;}   // a ragged round mask, so no card shows a straight edge
 #include <alphatest_fragment>`)};
-// size multipliers (the settings panel changes these): a storey is ~6.2 units for 3.3 m, so a person of 1.7 m is ~3.2 units
-const SC={people:{value:2.25},fly:{value:1.9},tree:{value:1},cat:{value:.55}};
+/* World scale: ONE METRE IS MU UNITS. Read off the art the buildings are dressed in: in the painted shop fronts the counter stands ~2.25 units
+   and the noren hem ~4.1 units above the floor (real: ~.85 m and ~1.65 m), shoji sills ~2.6 units (~.8 m), and stair risers are .55 units (~.2 m).
+   So a storey of 7 units is ~2.7 m, just what an Edo townhouse has. Everything living is sized in metres against that.
+   A painted sprite is fitted into its cell with its longest side filling the cell less the padding (FILL), so a figure's size = metres*MU/FILL. */
+const MU=2.6,FILL=(SPS-8)/SPS;
+// how tall each painted passer-by really is, hair bun or hat included. Edo-period averages: men ~1.57 m, women ~1.46 m; the old a little shorter
+const PERSON_H=[1.52,   // 01 young woman with a parasol
+  1.50,   // 02 old man with a cane, slightly stooped
+  1.18,   // 03 child of about seven with a pinwheel
+  1.61,   // 04 young clerk with an abacus
+  1.52,   // 05 woman with a basket of vegetables
+  1.61,   // 06 young man reading
+  1.40,   // 07 old woman with a bundle
+  1.68];  // 08 traveller under a kasa hat
+// size multipliers the settings panel changes; 1 is true scale
+const SC={people:{value:1},fly:{value:1},tree:{value:1},cat:{value:1}};
 function spMat(maxD,scaleU){
   const m=new THREE.ShaderMaterial({uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{map:{value:null},uTint:{value:null},uMaxD:{value:maxD},uScale:{value:1}}]),fog:true,side:THREE.DoubleSide,
     vertexShader:`attribute vec3 iPos;attribute vec4 iData;uniform float uMaxD,uScale;varying vec2 vUv;
@@ -813,8 +827,10 @@ function spriteMesh(arr,maxD,dynamic,scaleU){
   g.setAttribute('iPos',pa);g.setAttribute('iData',da);g.instanceCount=arr.length/7;
   const m=new THREE.Mesh(g,spMat(maxD,scaleU));m.frustumCulled=false;scene.add(m);return m;
 }
-function person(B,x,y,z){addSprite(SPRS.people,x,y,z,R(1.8,2),RI(0,7),0,chance(.5)?1:-1)}
-function card(x,y,z){addSprite(SPRS.people,x,y,z,R(1.6,1.9),24+RI(0,15),0,chance(.5)?1:-1)}
+const personSize=(c,k)=>PERSON_H[c]*(.97+.06*k)*MU/FILL;   // k in 0..1: a few centimetres either way
+function person(B,x,y,z){const k=rand(),c=RI(0,7);addSprite(SPRS.people,x,y,z,personSize(c,k),c,0,chance(.5)?1:-1)}
+// prop cards (plant shelves, rice bales, carts...): about 1.4-1.65 m across their tallest side
+function card(x,y,z){addSprite(SPRS.people,x,y,z,R(1.4,1.65)*MU/FILL,24+RI(0,15),0,chance(.5)?1:-1)}
 const treeCell=c=>c===PINKS?pick([8,8,14]):c===AUTUMN?9:pick([10,10,11,12,13,15]);
 function blobTree(B,x,y,z,s,cols){addSprite(SPRS.trees,x,y,z,s*2.8,treeCell(cols),0,chance(.5)?1:-1)}
 
@@ -2393,20 +2409,29 @@ const player=new THREE.Group();player.rotation.order='YXZ';
 const pMesh=buildHeroine(),heroBody=pMesh.userData.body;pMesh.scale.setScalar(1.6);player.add(pMesh);
 const parcel=new THREE.Mesh(new THREE.BoxGeometry(.75,.6,.5),new THREE.MeshLambertMaterial({color:0x7a4e9a}));parcel.position.set(0,1.25,-.38);parcel.visible=false;player.add(parcel);
 scene.add(player);
-// the painted player: three views from behind on a card that faces the camera; once loaded, the 3D model only casts the shadow
-const PLS=512,plCv=document.createElement('canvas');plCv.width=PLS*3;plCv.height=PLS;const plg=plCv.getContext('2d');
+// the painted player: nine views from behind on a card that faces the camera (level, banking, climbing, diving and the four mixes);
+// once the level view has loaded, the 3D model only casts the shadow
+const PLAYER_VIEWS=['back','left','right','up','down','upleft','upright','downleft','downright'];
+// how many metres the longest side of each painting spans, so she is the same girl (~1.45 m tall) in every pose: the paintings frame her
+// differently (the level view looks down a foreshortened broom, the diagonals lay it across the picture), so each gets its own measure
+const PL_EXT=[1.8,1.45,1.45,1.3,1.85,1.53,1.35,1.6,1.3];
+const PLS=512,plCv=document.createElement('canvas');plCv.width=PLS*9;plCv.height=PLS;const plg=plCv.getContext('2d');const plHave=[];
 const plTex=new THREE.CanvasTexture(plCv);plTex.colorSpace=THREE.SRGBColorSpace;plTex.anisotropy=4;
 const plCard=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:plTex,alphaTest:.5,side:THREE.DoubleSide}));
 plCard.visible=false;plCard.frustumCulled=false;scene.add(plCard);
 let plView=-1;
 function putPlayer(i,im){const s=prepSprite(im);if(!s)return false;const sc=Math.min((PLS-8)/s.w,(PLS-8)/s.h),dw=s.w*sc,dh=s.h*sc;
   plg.clearRect(i*PLS,0,PLS,PLS);plg.drawImage(s.cv,s.x0,s.y0,s.w,s.h,i*PLS+(PLS-dw)/2,(PLS-dh)/2,dw,dh);plTex.needsUpdate=true;return true}
-function usePlayerSprite(){plView=9;pMesh.layers.set(1);parcel.layers.set(1);sun.shadow.camera.layers.enable(1)}
+function usePlayerSprite(){plView=9;pMesh.traverse(o=>o.layers.set(1));parcel.layers.set(1);   // layers are not inherited: every mesh of the 3D figure must leave the camera's layer (it still casts the shadow)
+  sun.shadow.camera.layers.enable(1)}
 function updatePlayerCard(){
   if(plView<0)return;plCard.visible=!photo&&player.visible!==false;if(!plCard.visible)return;
-  const v=P.roll<-.22?1:P.roll>.22?2:0;   // banking left / right
-  if(v!==plView){plView=v;const uv=plCard.geometry.attributes.uv;for(let i=0;i<4;i++)uv.setX(i,(v+(i%2))/3);uv.needsUpdate=true}
-  const s=3.7*ST.playerScale/1.6;plCard.scale.set(s,s,1);plCard.position.copy(player.position);plCard.position.y+=.55*s/3.7;
+  const h=P.roll<-.22?0:P.roll>.22?2:1,c=P.climb||0,vt=c>.3?2:c<-.3?0:1;   // banking left / right; diving / climbing
+  let v=[[7,4,8],[1,0,2],[5,3,6]][vt][h];
+  if(!plHave[v])v=plHave[[4,0,3][vt]]&&vt!==1?[4,0,3][vt]:[1,0,2][h];   // a pose not painted yet: climb or dive straight, else just bank
+  if(!plHave[v])v=0;
+  if(v!==plView){plView=v;const uv=plCard.geometry.attributes.uv;for(let i=0;i<4;i++)uv.setX(i,(v+(i%2))/9);uv.needsUpdate=true}
+  const s=PL_EXT[v]*MU*PLS/(PLS-8)*SV('playerScale');plCard.scale.set(s,s,1);plCard.position.copy(player.position);plCard.position.y+=.15*s;
   plCard.quaternion.copy(camera.quaternion);plCard.material.color.copy(spTint.value);
 }
 const npcs=[];
@@ -2418,14 +2443,14 @@ const routes=nodes.map(()=>[]);
    const d=nodes[i].distanceTo(nodes[j]);if(d<40||d>460||!clear(nodes[i],nodes[j]))continue;routes[i].push(j);routes[j].push(i)}}
 const hubs=[];routes.forEach((r,i)=>{if(r.length)hubs.push(i)});
 // other flyers are painted billboards that turn to face their direction of travel
-const flyArr=[];
+const flyArr=[];   // sized in metres: a rider's broom is ~1.6 m and spans the painting; a curled-up cat is ~.5 m nose to tail
 for(let i=0;i<190;i++){
   let n;
-  if(i>=150&&villages.length){const V=pick(villages),rr=R(40,90);n={cx:V.x,cz:V.z,rx:rr,rz:rr*R(.7,1.3),y:R(15,Math.max(30,V.h*.55)),a:R(0,6.28),sp:R(12,24)*(chance(.5)?1:-1),bob:R(1,4)};n.f=1;n.lx=0;n.lz=0;npcs.push(n);addSprite(flyArr,0,-999,0,R(4.4,5),16+(i%4),.5,1);continue}
+  if(i>=150&&villages.length){const V=pick(villages),rr=R(40,90);n={cx:V.x,cz:V.z,rx:rr,rz:rr*R(.7,1.3),y:R(15,Math.max(30,V.h*.55)),a:R(0,6.28),sp:R(12,24)*(chance(.5)?1:-1),bob:R(1,4)};n.f=1;n.lx=0;n.lz=0;npcs.push(n);addSprite(flyArr,0,-999,0,R(1.5,1.7)*MU/FILL,16+(i%4),.5,1);continue}
   if(i<100&&hubs.length){const from=pick(hubs);n={r:1,from,to:pick(routes[from]),t:rand(),sp:R(20,34),wait:0,ph:R(0,6)}}
   else if(i<136){const T=pick(towers);n={cx:T.x,cz:T.z,rx:T.w/2+R(46,58),rz:T.d/2+R(46,58),y:R(30,T.h-10),a:R(0,6.28),sp:R(14,30)*(chance(.5)?1:-1),bob:R(1,5)}}
   else n={cx:R(-150,150),cz:R(-150,150),rx:R(250,800),rz:R(250,800),y:R(790,900),a:R(0,6.28),sp:R(40,60)*(chance(.5)?1:-1),bob:R(3,10)};
-  n.f=1;n.lx=0;n.lz=0;npcs.push(n);addSprite(flyArr,0,-999,0,R(4.4,5),16+(i%4),.5,1);
+  n.f=1;n.lx=0;n.lz=0;npcs.push(n);addSprite(flyArr,0,-999,0,R(1.5,1.7)*MU/FILL,16+(i%4),.5,1);
 }
 const flyMesh=spriteMesh(flyArr,1700,true,SC.fly),flyPos=flyMesh.geometry.attributes.iPos,flyDat=flyMesh.geometry.attributes.iData;
 // people walking the streets below
@@ -2434,7 +2459,7 @@ const walkers=[],walkArr=[];
  while(walkers.length<900&&guard++<16000){
    const a=chance(.5)?0:1,c=(RI(-20,20)+.5)*LOT+R(-3.5,3.5),p0=R(-720,720),at=p=>a?[p,c]:[c,p],ok=p=>{const [x,z]=at(p);return Math.hypot(x,z)<TOWN_R-10&&!hitTest(x,1.5,z,1.3)};
    if(!ok(p0))continue;let lo=p0,hi=p0;while(hi-p0<140&&ok(hi+5))hi+=5;while(p0-lo<140&&ok(lo-5))lo-=5;if(hi-lo<30)continue;
-   walkers.push({a,c,lo,hi,p:p0,v:R(2.2,4.5)*(chance(.5)?1:-1),ph:R(0,6)});addSprite(walkArr,0,-999,0,R(1.8,2),RI(0,7),0,chance(.5)?1:-1);
+   walkers.push({a,c,lo,hi,p:p0,v:R(2.2,4.5)*(chance(.5)?1:-1),ph:R(0,6)});{const k=rand(),c=RI(0,7);addSprite(walkArr,0,-999,0,personSize(c,k),c,0,chance(.5)?1:-1)};
  }}
 const walkMesh=spriteMesh(walkArr,700,true,SC.people),walkPos=walkMesh.geometry.attributes.iPos;
 
@@ -2455,7 +2480,7 @@ const cats=[],catArr=[];
   // curled up on a cushion by the railing, where it can be seen from outside
   XF=b.xf;const [nx,nz]=NRM[b.side],tx=nz,tz=-nx,o=b.dist+b.dep-1.4,lx=b.cx+nx*o+tx*b.s,lz=b.cz+nz*o+tz*b.s,[x,z]=xfP(lx,lz),y=b.fy+.4;
   const B=new Buf;B.box(lx,y+.07,lz,1.9,.14,1.45,C('#dba08a'));scene.add(B.mesh(M.flat));XF=null;
-  addSprite(catArr,x,y+.12,z,2.4,CAT_CELL[ki],0,rand()<.5?1:-1);
+  addSprite(catArr,x,y+.12,z,.5*MU/FILL,CAT_CELL[ki],0,rand()<.5?1:-1);
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:zzzTex,transparent:true,depthWrite:false}));sp.scale.set(3.4,1.7,1);sp.position.set(x,y+2.4,z);scene.add(sp);
   cats.push({pos:new V3(x,y+.8,z),T:b.T,name:k[0],sp,sy:y+2.4,found:false,heard:0});
  }}
@@ -2580,16 +2605,17 @@ const SET=[
  {k:'invertY',l:'滑鼠上下反轉',min:0,max:1,step:1,def:0,fmt:v=>v?'開':'關'},
  {k:'flySpeed',l:'飛行速度',min:.5,max:3,step:.05,def:1,fmt:v=>v.toFixed(2)+'×'},
  {sec:'人物　PEOPLE'},
- {k:'peopleScale',l:'路人大小',min:.6,max:3.2,step:.05,def:2.25,fmt:v=>v.toFixed(2)+'×'},
- {k:'playerScale',l:'主角大小',min:.8,max:2.6,step:.05,def:1.45,fmt:v=>v.toFixed(2)+'×'},
- {k:'catScale',l:'貓大小',min:.3,max:2.5,step:.05,def:1,b:.55,fmt:v=>v.toFixed(2)+'×'},
+ {k:'peopleScale',l:'路人大小',min:.5,max:2,step:.05,def:1,fmt:v=>v.toFixed(2)+'×'},
+ {k:'playerScale',l:'主角大小',min:.5,max:2,step:.05,def:1,fmt:v=>v.toFixed(2)+'×'},
+ {k:'catScale',l:'貓大小',min:.5,max:2.5,step:.05,def:1,fmt:v=>v.toFixed(2)+'×'},
  {sec:'聲音　SOUND'},
  {k:'volume',l:'音量',min:0,max:1,step:.05,def:.7,fmt:pct},
 ];
 const ST={},BASE={};for(const d of SET){if(d.def!=null)ST[d.k]=d.def;if(d.b)BASE[d.k]=d.b}
 const SV=k=>ST[k]*(BASE[k]||1);   // the actual value a setting stands for (the sliders show it relative to the chosen defaults)
-try{const o=JSON.parse(localStorage.getItem('tengai-settings'));if(o){const old=!o._v;for(const k in o)if(k in ST)ST[k]=old&&BASE[k]?o[k]/BASE[k]:o[k]}}catch(e){}
-const saveS=()=>{try{localStorage.setItem('tengai-settings',JSON.stringify({...ST,_v:2}))}catch(e){}};
+try{const o=JSON.parse(localStorage.getItem('tengai-settings'));if(o){const old=!o._v;if((o._v||1)<3){delete o.peopleScale;delete o.playerScale;delete o.catScale}   // v3: people, the heroine and cats are true to scale at 1x
+  for(const k in o)if(k in ST)ST[k]=old&&BASE[k]?o[k]/BASE[k]:o[k]}}catch(e){}
+const saveS=()=>{try{localStorage.setItem('tengai-settings',JSON.stringify({...ST,_v:3}))}catch(e){}};
 function applyS(k){const v=SV(k);switch(k){
   case 'catScale':SC.cat.value=v;break;
   case 'quality':quality=v;sun.castShadow=v===2;break;
@@ -2599,8 +2625,8 @@ function applyS(k){const v=SV(k);switch(k){
   case 'grain':postU.kGrain.value=v;$('paper').style.opacity=.3*Math.min(v,2);break;
   case 'vignette':$('vig').style.opacity=v;break;
   case 'petals':petals.material.opacity=v;petals.visible=v>0;break;
-  case 'peopleScale':SC.people.value=v;SC.fly.value=v*.85;break;
-  case 'playerScale':pMesh.scale.setScalar(v);break;
+  case 'peopleScale':SC.people.value=v;SC.fly.value=v;break;
+  case 'playerScale':pMesh.scale.setScalar(1.45*v);break;   // the 3D figure (now only her shadow) matches the painted card at 1.45
   case 'volume':if(master)master.gain.value=muted?0:v;break;
 }}
 const setPanel=$('panel'),fmtv=(d,v)=>d.fmt?d.fmt(v):String(v);
@@ -2686,7 +2712,8 @@ function frame(now){
     P.yawVel=damp(P.yawVel,yi*1.5,7,dt);P.pitchVel=damp(P.pitchVel,pi*1.1,7,dt);
     const dyaw=P.yawVel*dt-mdx*.0022*ST.mouse,dpitch=P.pitchVel*dt-mdy*.0022*ST.mouse*(ST.invertY?-1:1);mdx=mdy=0;
     P.yaw+=dyaw;P.pitch=clamp(P.pitch+dpitch,photo?-1.55:-1.3,photo?1.55:1.3);
-    P.roll=damp(P.roll,clamp(-dyaw/dt*.45,-.9,.9),5,dt);
+    P.roll=damp(P.roll,clamp(-dyaw/Math.max(dt,1e-3)*.45,-.9,.9),5,dt);
+    P.climb=damp(P.climb||0,clamp(dpitch/Math.max(dt,1e-3)*.6+P.vy/30,-1,1),5,dt);   // nosing up or rising: the climbing poses; down or sinking: diving
     // nothing pressed: hang in the air and look around. W flies forward, Space sprints, S backs off, Shift+A/D slides sideways without turning
     const boost=key.Space,go=key.KeyW||boost,tgt=(go?(boost?120:60)*ST.flySpeed:key.KeyS?-14:0)*(photo?.35:1);
     P.speed=damp(P.speed,tgt,go?1.2:key.KeyS?2.2:1.8,dt);
@@ -2801,7 +2828,7 @@ function bench(q,n=6){const gl=renderer.getContext(),px=new Uint8Array(4),sh=sun
     renderFrame(q);
     gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);if(i>1)best=Math.min(best,performance.now()-t0)}
   sun.castShadow=sh;return +best.toFixed(1)}
-window.__dbg={bench,hitTest,P,towers,links,mids,villages,trans,terraces,allDoors,cats,renderer,detailMeshes,flyMesh,cloudMesh,applyTime,get job(){return job},set dayT(v){dayT=v}};
+window.__dbg={plCard,step:(n=1,ms=16)=>{for(let i=0;i<n;i++)frame(last+ms)},bench,hitTest,P,towers,links,mids,villages,trans,terraces,allDoors,cats,renderer,detailMeshes,flyMesh,cloudMesh,applyTime,get job(){return job},set dayT(v){dayT=v}};
 
 </script>
 </body>
