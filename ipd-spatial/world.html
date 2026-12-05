@@ -98,13 +98,13 @@ const NT = ARCH.length + 1;
 const DEFAULTS = {
   // world (applied on Reset)
   size: 100, initPop: 1500, initEnergy: 5, seed: 1,
-  mixD: 1, mixTFT: 1, mixGTFT: 1, mixPav: 1, mixGRIM: 1, mixAllC: 1, mixRandom: 0,
+  mixD: 5, mixTFT: 1, mixGTFT: 1, mixPav: 1, mixGRIM: 1, mixAllC: 1, mixRandom: 0,
   initSeek: -1,                 // -1 = uniform random, else fixed value
   // live
-  cost: 1.0, forage: 0.45,
-  R: 1.0, T: 1.6, S: -0.4, P: 0.1,
+  cost: 0.3, forage: 0.15,
+  R: 0.3, T: 0.5, S: 0, P: 0.1,
   noise: 0.02, memory: 20,
-  birthE: 10, death: 0.03,
+  birthE: 10, death: 0.01,
   mutRate: 0.05, mutSigma: 0.1, jump: 0.002,
   sense: 4,
 };
