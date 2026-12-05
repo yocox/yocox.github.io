@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Good or Selfish: an open world (Prisoner's Dilemma playground)</title>
+<style>
+  :root { --bg:#101418; --panel:#171c22; --line:#2a313a; --fg:#d7dde4; --dim:#8b949e; --acc:#f2c14e; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.4 "Segoe UI", system-ui, sans-serif; display:flex; height:100vh; overflow:hidden; }
+  #main { flex:1; display:flex; flex-direction:column; align-items:center; padding:14px; gap:10px; overflow:auto; min-width:0; }
+  #side { width:360px; background:var(--panel); border-left:1px solid var(--line); overflow-y:auto; padding:12px 14px 30px; }
+  h1 { font-size:18px; margin:0; font-weight:600; }
+  h1 small { color:var(--dim); font-weight:400; font-size:13px; }
+  #board { image-rendering: pixelated; image-rendering: crisp-edges; border:1px solid var(--line); background:#0b0e11; cursor:crosshair; }
+  .row { display:flex; gap:10px; align-items:flex-start; flex-wrap:wrap; justify-content:center; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:8px 10px; }
+  #legend { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:13px; max-width:820px; justify-content:center; }
+  #legend span i { display:inline-block; width:11px; height:11px; margin-right:5px; vertical-align:-1px; border-radius:2px; }
+  #stats { font-variant-numeric: tabular-nums; font-size:13px; min-width:250px; }
+  #stats td { padding:1px 6px; } #stats td:nth-child(2), #stats td:nth-child(3) { text-align:right; }
+  #inspect { font-size:12.5px; color:var(--dim); min-height:36px; max-width:820px; text-align:center; }
+  details { border-top:1px solid var(--line); padding:6px 0; }
+  summary { cursor:pointer; font-weight:600; padding:3px 0; color:var(--acc); }
+  .p { display:grid; grid-template-columns: 1fr 64px; gap:0 8px; align-items:center; margin:5px 0 2px; }
+  .p label { font-size:13px; } .p label small { color:var(--dim); }
+  .p output { text-align:right; font-variant-numeric: tabular-nums; font-size:13px; color:var(--acc); }
+  .p input[type=range] { grid-column: 1 / span 2; width:100%; margin:2px 0 0; accent-color: var(--acc); }
+  .hint { color:var(--dim); font-size:12px; margin:2px 0 6px; }
+  .btns { display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 10px; }
+  button, select { background:#222932; color:var(--fg); border:1px solid #3a434e; border-radius:5px; padding:6px 11px; font:inherit; cursor:pointer; }
+  button:hover { border-color:var(--acc); } button.on { background:var(--acc); color:#111; border-color:var(--acc); }
+  #msg { color:#e5534b; font-size:13px; min-height:18px; }
+  .rules { font-size:12.5px; color:var(--dim); } .rules li { margin:3px 0; }
+  canvas.chart { background:#0b0e11; border:1px solid var(--line); display:block; }
+</style>
+</head>
+<body>
+<div id="main">
+  <h1>Good or Selfish: an open world <small>· 做好人還是自私？開放世界</small></h1>
+  <canvas id="board"></canvas>
+  <div id="legend"></div>
+  <div id="inspect">Click a square to inspect a creature. 點一格看那隻生物。</div>
+  <div class="row">
+    <div class="card"><table id="stats"></table></div>
+    <div class="card">
+      <div class="hint">population by type 各類型數量</div>
+      <canvas id="chart1" class="chart" width="420" height="150"></canvas>
+      <div class="hint" style="margin-top:6px">cooperation rate (green) · mean "seek people" gene (orange) · mean memory-1 genes after a defection (grey)</div>
+      <canvas id="chart2" class="chart" width="420" height="110"></canvas>
+    </div>
+  </div>
+  <div id="msg"></div>
+</div>
+
+<div id="side">
+  <div class="btns">
+    <button id="bPlay" class="on">Pause</button>
+    <button id="bStep">Step</button>
+    <button id="bReset">Reset</button>
+    <select id="colorBy" title="colour by">
+      <option value="type">colour: strategy</option>
+      <option value="seek">colour: seek-people gene</option>
+      <option value="energy">colour: energy</option>
+      <option value="move">colour: last move</option>
+    </select>
+  </div>
+  <div id="params"></div>
+  <details>
+    <summary>Rules 規則</summary>
+    <ul class="rules">
+      <li>The map wraps around: left meets right, top meets bottom. 地圖左右、上下相連。</li>
+      <li>Every round, each creature plays <b>at most one</b> game, with one random free neighbour (8 around it). 每回合每隻最多玩一場，對象是周圍隨機一個還沒玩的鄰居。</li>
+      <li>Its move depends on what it remembers about <b>that</b> opponent: their last game together (my move, their move), if it happened within the last <i>memory</i> rounds. Otherwise it is a first meeting. Five genes: first move, and the chance to cooperate after CC, CD, DC, DD (my move first). 依照「跟這個對手上一次的結果」出手；太久沒遇到就忘了，當作初次見面。</li>
+      <li>Small chance that a move comes out wrong (noise). 小機率出錯。</li>
+      <li>Everyone forages alone (income) and pays the cost of living. Foraging alone is not enough to live on. 每回合獨自覓食有收入，但不夠付生活開銷。</li>
+      <li>Energy at or below 0: death. Plus a random death chance. 能量歸零就死，另外有隨機死亡。</li>
+      <li>Enough energy: a child in a random empty neighbouring square, taking half the energy. Genes copy with mutation. 能量夠就在旁邊空格生一個孩子，分一半能量，基因會突變。</li>
+      <li>No neighbour at all: it walks one square. With probability = its <b>seek</b> gene it walks toward the crowd it can sense; otherwise away from it. 周圍沒人就移動：照「找人」基因的機率走向人多的地方，否則走向人少的地方。</li>
+      <li>Strategy colours are the nearest classic type; grey = something in between. 顏色是最接近的經典策略，灰色是介於中間的。</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+// CORE-BEGIN  (no DOM in here: the same code runs headless in node for experiments)
+const ARCH = [
+  ["defector", "#e5534b", [0, 0, 0, 0, 0]],
+  ["tit for tat", "#539bf5", [1, 1, 0, 1, 0]],
+  ["generous TFT", "#57c785", [1, 1, 1 / 3, 1, 1 / 3]],
+  ["Pavlov", "#b083f0", [1, 1, 0, 0, 1]],
+  ["grudger", "#f38fb0", [1, 1, 0, 0, 0]],
+  ["always cooperate", "#f2c14e", [1, 1, 1, 1, 1]],
+];
+const OTHER = ["other", "#6e7681"];
+const NT = ARCH.length + 1;
+
+const DEFAULTS = {
+  // world (applied on Reset)
+  size: 100, initPop: 1500, initEnergy: 5, seed: 1,
+  mixD: 1, mixTFT: 1, mixGTFT: 1, mixPav: 1, mixGRIM: 1, mixAllC: 1, mixRandom: 0,
+  initSeek: -1,                 // -1 = uniform random, else fixed value
+  // live
+  cost: 1.0, forage: 0.45,
+  R: 1.0, T: 1.6, S: -0.4, P: 0.1,
+  noise: 0.02, memory: 20,
+  birthE: 10, death: 0.03,
+  mutRate: 0.05, mutSigma: 0.1, jump: 0.002,
+  sense: 4,
+};
+
+function makeRng(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+function classify(g) {
+  let best = -1, bd = 9;
+  for (let k = 0; k < ARCH.length; k++) {
+    const a = ARCH[k][2]; let d = 0;
+    for (let i = 0; i < 5; i++) d = Math.max(d, Math.abs(g[i] - a[i]));
+    if (d < bd) { bd = d; best = k; }
+  }
+  return bd <= 0.3 ? best : ARCH.length;
+}
+
+function createWorld(params) {
+  const P = Object.assign({}, DEFAULTS, params);
+  const rnd = makeRng(P.seed);
+  const gauss = () => { let u = 0; while (u === 0) u = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd()); };
+  const W = P.size, H = P.size, N = W * H;
+  const cells = new Array(N).fill(null);
+  let agents = [];
+  let nextId = 1;
+  const W8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+  const idx = (x, y) => ((y + H) % H) * W + ((x + W) % W);
+  const clip = v => v < 0 ? 0 : v > 1 ? 1 : v;
+
+  function add(x, y, g, seek, e) {
+    const a = { id: nextId++, x, y, g, seek, e, type: classify(g), mem: new Map(), matched: false, last: -1, born: 0, games: 0 };
+    cells[idx(x, y)] = a; agents.push(a); return a;
+  }
+
+  // ---- initial population
+  const mix = [P.mixD, P.mixTFT, P.mixGTFT, P.mixPav, P.mixGRIM, P.mixAllC, P.mixRandom];
+  const mixSum = mix.reduce((s, v) => s + v, 0) || 1;
+  const free = []; for (let i = 0; i < N; i++) free.push(i);
+  for (let i = free.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [free[i], free[j]] = [free[j], free[i]]; }
+  const n0 = Math.min(P.initPop, N);
+  for (let k = 0; k < n0; k++) {
+    let u = rnd() * mixSum, c = 0; while (c < mix.length - 1 && u >= mix[c]) { u -= mix[c]; c++; }
+    const g = c < ARCH.length ? ARCH[c][2].slice() : [rnd(), rnd(), rnd(), rnd(), rnd()];
+    const seek = P.initSeek < 0 ? rnd() : P.initSeek;
+    add(free[k] % W, Math.floor(free[k] / W), g, seek, P.initEnergy);
+  }
+
+  const world = { P, W, H, cells, round: 0, hist: [], get agents() { return agents; }, last: null };
+
+  function decide(a, b) {
+    const m = a.mem.get(b.id);
+    let p;
+    if (m && world.round - m.r <= P.memory) p = a.g[1 + 2 * (1 - m.my) + (1 - m.their)];   // CC, CD, DC, DD; 1 = C
+    else p = a.g[0];
+    let c = rnd() < p ? 1 : 0;
+    if (rnd() < P.noise) c = 1 - c;
+    return c;
+  }
+  function remember(a, b, my, their) {
+    a.mem.delete(b.id);                       // re-insert so the Map stays ordered oldest -> newest
+    a.mem.set(b.id, { my, their, r: world.round });
+    for (const [k, v] of a.mem) { if (world.round - v.r > P.memory) a.mem.delete(k); else break; }
+  }
+  function pay(my, their) { return my ? (their ? P.R : P.S) : (their ? P.T : P.P); }
+
+  function crowd(x, y) {
+    const r = P.sense; let n = 0;
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (cells[idx(x + dx, y + dy)]) n++;
+    return n;
+  }
+
+  world.step = function () {
+    world.round++;
+    const order = agents.slice();
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    for (const a of order) { a.matched = false; a.last = -1; }
+    let games = 0, coop = 0, births = 0, deaths = 0, moves = 0;
+    const cand = [];
+    // 1. games: one per creature at most
+    for (const a of order) {
+      if (a.matched) continue;
+      cand.length = 0;
+      for (const [dx, dy] of W8) { const b = cells[idx(a.x + dx, a.y + dy)]; if (b && !b.matched) cand.push(b); }
+      if (!cand.length) continue;
+      const b = cand[Math.floor(rnd() * cand.length)];
+      const ma = decide(a, b), mb = decide(b, a);
+      a.e += pay(ma, mb); b.e += pay(mb, ma);
+      remember(a, b, ma, mb); remember(b, a, mb, ma);
+      a.matched = b.matched = true; a.last = ma; b.last = mb; a.games++; b.games++;
+      games++; coop += ma + mb;
+    }
+    // 2. foraging and cost of living; 3. lonely creatures walk
+    for (const a of order) {
+      a.e += P.forage - P.cost;
+      let alone = true;
+      for (const [dx, dy] of W8) if (cells[idx(a.x + dx, a.y + dy)]) { alone = false; break; }
+      if (!alone) continue;
+      const toward = rnd() < a.seek;
+      let best = [], bv = toward ? -1 : 1e9;
+      cells[idx(a.x, a.y)] = null;               // don't count yourself
+      for (const [dx, dy] of W8) {
+        const v = crowd(a.x + dx, a.y + dy);
+        if (toward ? v > bv : v < bv) { bv = v; best = [[dx, dy]]; } else if (v === bv) best.push([dx, dy]);
+      }
+      const [dx, dy] = best[Math.floor(rnd() * best.length)];
+      a.x = (a.x + dx + W) % W; a.y = (a.y + dy + H) % H;
+      cells[idx(a.x, a.y)] = a; moves++;
+    }
+    // 4. death
+    const alive = [];
+    for (const a of agents) {
+      if (a.e <= 0 || rnd() < P.death) { cells[idx(a.x, a.y)] = null; deaths++; }
+      else alive.push(a);
+    }
+    agents = alive;
+    // 5. birth
+    const born = [];
+    for (const a of order) {
+      if (a.e <= 0 || cells[idx(a.x, a.y)] !== a || a.e < P.birthE) continue;
+      cand.length = 0;
+      for (const [dx, dy] of W8) { const j = idx(a.x + dx, a.y + dy); if (!cells[j]) cand.push(j); }
+      if (!cand.length) continue;
+      const j = cand[Math.floor(rnd() * cand.length)];
+      let g = a.g.slice(), seek = a.seek;
+      if (rnd() < P.jump) { g = [rnd(), rnd(), rnd(), rnd(), rnd()]; seek = rnd(); }
+      else if (rnd() < P.mutRate) { g = g.map(v => clip(v + gauss() * P.mutSigma)); seek = clip(seek + gauss() * P.mutSigma); }
+      a.e /= 2;
+      const c = { id: nextId++, x: j % W, y: Math.floor(j / W), g, seek, e: a.e, type: classify(g), mem: new Map(),
+                  matched: true, last: -1, born: world.round, games: 0 };
+      cells[j] = c; born.push(c); births++;
+    }
+    agents = agents.concat(born);
+    // stats
+    const counts = new Array(NT).fill(0);
+    let seekSum = 0, eSum = 0; const gSum = [0, 0, 0, 0, 0];
+    for (const a of agents) { counts[a.type]++; seekSum += a.seek; eSum += a.e; for (let i = 0; i < 5; i++) gSum[i] += a.g[i]; }
+    const n = agents.length || 1;
+    const s = { round: world.round, pop: agents.length, counts, games, coopRate: games ? coop / (2 * games) : NaN,
+                seek: seekSum / n, energy: eSum / n, genes: gSum.map(v => v / n), births, deaths, moves };
+    world.last = s; world.hist.push(s);
+    return s;
+  };
+
+  world.setParam = (k, v) => { P[k] = v; };
+  return world;
+}
+if (typeof module !== "undefined") module.exports = { createWorld, ARCH, OTHER, DEFAULTS, classify, NT };
+// CORE-END
+</script>
+
+<script>
+// ---------------------------------------------------------------- UI
+const PARAMS = [
+  ["World (applied on Reset) 世界設定（按 Reset 生效）", true, [
+    ["size", "Map size 地圖邊長", 40, 200, 10],
+    ["initPop", "Starting creatures 初始數量", 50, 20000, 50],
+    ["initEnergy", "Starting energy 初始能量", 1, 30, 0.5],
+    ["seed", "Random seed 亂數種子", 1, 999, 1],
+    ["initSeek", "Starting seek-people gene (-1 = random) 初始「找人」基因", -1, 1, 0.05],
+  ]],
+  ["Starting mix (relative weights) 初始比例", true, [
+    ["mixD", "defector 背叛者", 0, 10, 0.5], ["mixTFT", "tit for tat 以牙還牙", 0, 10, 0.5],
+    ["mixGTFT", "generous TFT 寬容以牙還牙", 0, 10, 0.5], ["mixPav", "Pavlov", 0, 10, 0.5],
+    ["mixGRIM", "grudger 記仇者", 0, 10, 0.5], ["mixAllC", "always cooperate 聖人", 0, 10, 0.5],
+    ["mixRandom", "random genes 隨機基因", 0, 10, 0.5],
+  ]],
+  ["Living 生存（即時生效）", false, [
+    ["cost", "Cost of living / round 每回合開銷", 0, 3, 0.05],
+    ["forage", "Foraging alone / round 獨自覓食收入", 0, 3, 0.05],
+    ["birthE", "Energy to have a child 生育門檻", 2, 40, 0.5],
+    ["death", "Random death / round 隨機死亡率", 0, 0.1, 0.001],
+  ]],
+  ["Game payoffs 賽局報酬（即時生效）", false, [
+    ["R", "R: both cooperate 互相合作", -2, 5, 0.05],
+    ["T", "T: I defect, you cooperate 我背叛你合作", -2, 5, 0.05],
+    ["S", "S: I cooperate, you defect 被騙", -3, 5, 0.05],
+    ["P", "P: both defect 互相背叛", -2, 5, 0.05],
+  ]],
+  ["Mind 心智（即時生效）", false, [
+    ["memory", "Memory (rounds) 記憶長度（回合）", 0, 200, 1],
+    ["noise", "Mistakes 出錯機率", 0, 0.2, 0.005],
+    ["sense", "Sensing radius when alone 獨處時能感知的距離", 1, 10, 1],
+  ]],
+  ["Evolution 演化（即時生效）", false, [
+    ["mutRate", "Mutation chance per child 突變機率", 0, 1, 0.01],
+    ["mutSigma", "Mutation size 突變幅度", 0, 0.5, 0.01],
+    ["jump", "Brand-new random genes 全新隨機基因", 0, 0.05, 0.001],
+  ]],
+];
+
+const cur = Object.assign({}, DEFAULTS);
+let world, playing = true, speed = 1;
+const $ = id => document.getElementById(id);
+const fmt = v => Math.abs(v) >= 100 || Number.isInteger(v) ? String(v) : (+v).toFixed(Math.abs(v) < 0.1 ? 3 : 2);
+
+function buildParams() {
+  const box = $("params");
+  const sp = document.createElement("div");
+  sp.className = "p";
+  sp.innerHTML = `<label>Rounds per frame 每格畫面跑幾回合</label><output id="o_speed">1</output><input id="i_speed" type="range" min="1" max="30" step="1" value="1">`;
+  box.appendChild(sp);
+  $("i_speed").oninput = e => { speed = +e.target.value; $("o_speed").textContent = speed; };
+  PARAMS.forEach(([title, onReset, list], gi) => {
+    const d = document.createElement("details"); if (gi !== 1) d.open = gi < 4;
+    d.innerHTML = `<summary>${title}</summary>`;
+    for (const [k, label, lo, hi, step] of list) {
+      const p = document.createElement("div"); p.className = "p";
+      p.innerHTML = `<label>${label}</label><output id="o_${k}">${fmt(cur[k])}</output>
+        <input id="i_${k}" type="range" min="${lo}" max="${hi}" step="${step}" value="${cur[k]}">`;
+      d.appendChild(p);
+      p.querySelector("input").oninput = e => {
+        cur[k] = +e.target.value; $("o_" + k).textContent = fmt(cur[k]);
+        if (!onReset && world) world.setParam(k, cur[k]);
+        checkPayoffs();
+      };
+    }
+    box.appendChild(d);
+  });
+}
+
+function checkPayoffs() {
+  const { R, T, S, P, forage, cost } = cur, w = [];
+  if (!(T > R && R > P && P > S)) w.push("not a Prisoner's Dilemma: needs T > R > P > S");
+  if (!(2 * R > T + S)) w.push("taking turns beats cooperating: needs 2R > T + S");
+  if (forage >= cost) w.push("foraging alone already covers the cost of living");
+  $("msg").textContent = w.join(" · ");
+}
+
+const board = $("board"), bctx = board.getContext("2d");
+let img;
+function resetWorld() {
+  world = createWorld(cur);
+  board.width = world.W; board.height = world.H;
+  const px = Math.max(2, Math.floor(Math.min(820, window.innerHeight - 330) / world.W));
+  board.style.width = world.W * px + "px"; board.style.height = world.H * px + "px";
+  img = bctx.createImageData(world.W, world.H);
+  draw(); drawStats();
+}
+
+const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const TYPE_RGB = ARCH.map(a => hex(a[1])).concat([hex(OTHER[1])]);
+const lerp3 = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+function draw() {
+  const mode = $("colorBy").value, d = img.data;
+  for (let i = 0; i < world.cells.length; i++) {
+    const a = world.cells[i]; let c;
+    if (!a) c = [16, 20, 24];
+    else if (mode === "type") c = TYPE_RGB[a.type];
+    else if (mode === "seek") c = lerp3([83, 155, 245], [240, 140, 50], a.seek);
+    else if (mode === "energy") c = lerp3([60, 60, 70], [255, 230, 120], Math.min(1, Math.max(0, a.e / world.P.birthE)));
+    else c = a.last === 1 ? [87, 199, 133] : a.last === 0 ? [229, 83, 75] : [90, 96, 105];
+    d[4 * i] = c[0]; d[4 * i + 1] = c[1]; d[4 * i + 2] = c[2]; d[4 * i + 3] = 255;
+  }
+  bctx.putImageData(img, 0, 0);
+}
+
+function legend() {
+  const items = ARCH.map(a => [a[0], a[1]]).concat([[OTHER[0] + " (in between)", OTHER[1]], ["empty land", "#101418"]]);
+  $("legend").innerHTML = items.map(([n, c]) => `<span><i style="background:${c};border:1px solid #333"></i>${n}</span>`).join("");
+}
+
+function drawStats() {
+  const s = world.last, h = world.hist;
+  const pop = world.agents.length, counts = s ? s.counts : (() => { const c = new Array(NT).fill(0); for (const a of world.agents) c[a.type]++; return c; })();
+  const names = ARCH.map(a => a[0]).concat(["other"]), cols = ARCH.map(a => a[1]).concat([OTHER[1]]);
+  let rows = `<tr><td>round 回合</td><td>${world.round}</td><td></td></tr><tr><td>population 族群</td><td>${pop}</td><td>${(100 * pop / world.cells.length).toFixed(1)}% of land</td></tr>`;
+  rows += names.map((n, i) => `<tr><td style="color:${cols[i]}">${n}</td><td>${counts[i]}</td><td>${pop ? (100 * counts[i] / pop).toFixed(1) : 0}%</td></tr>`).join("");
+  if (s) rows += `<tr><td>games this round</td><td>${s.games}</td><td>coop ${isNaN(s.coopRate) ? "-" : (100 * s.coopRate).toFixed(0) + "%"}</td></tr>
+     <tr><td>births / deaths</td><td>${s.births} / ${s.deaths}</td><td>walkers ${s.moves}</td></tr>
+     <tr><td>mean energy</td><td>${s.energy.toFixed(2)}</td><td>seek gene ${s.seek.toFixed(2)}</td></tr>
+     <tr><td>mean genes</td><td colspan="2">${s.genes.map(v => v.toFixed(2)).join(" · ")}</td></tr>`;
+  if (!pop && world.round) rows += `<tr><td colspan="3" style="color:#e5534b">Everyone is gone. 全滅了。</td></tr>`;
+  $("stats").innerHTML = rows;
+  // chart 1: stacked counts over the whole history (down-sampled)
+  const c1 = $("chart1"), x1 = c1.getContext("2d"), Wc = c1.width, Hc = c1.height;
+  x1.clearRect(0, 0, Wc, Hc);
+  if (h.length > 1) {
+    const step = Math.max(1, Math.ceil(h.length / Wc)), pts = [];
+    for (let i = 0; i < h.length; i += step) pts.push(h[i]);
+    const maxPop = Math.max(...pts.map(p => p.pop), 1);
+    for (let t = 0; t < NT; t++) {
+      x1.fillStyle = cols[t]; x1.beginPath();
+      pts.forEach((p, i) => { let below = 0; for (let k = 0; k < t; k++) below += p.counts[k];
+        const X = i / (pts.length - 1) * Wc, Y = Hc - (below + p.counts[t]) / maxPop * (Hc - 4); i ? x1.lineTo(X, Y) : x1.moveTo(X, Y); });
+      for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; let below = 0; for (let k = 0; k < t; k++) below += p.counts[k];
+        x1.lineTo(i / (pts.length - 1) * Wc, Hc - below / maxPop * (Hc - 4)); }
+      x1.closePath(); x1.fill();
+    }
+    x1.fillStyle = "#8b949e"; x1.font = "11px Segoe UI"; x1.fillText(`max ${maxPop}`, 4, 12); x1.fillText(`round ${h.length}`, Wc - 70, 12);
+    // chart 2
+    const c2 = $("chart2"), x2 = c2.getContext("2d"), H2 = c2.height;
+    x2.clearRect(0, 0, Wc, H2);
+    const line = (f, col) => { x2.strokeStyle = col; x2.lineWidth = 1.5; x2.beginPath(); let started = false;
+      pts.forEach((p, i) => { const v = f(p); if (isNaN(v)) return; const X = i / (pts.length - 1) * Wc, Y = H2 - 2 - v * (H2 - 4);
+        started ? x2.lineTo(X, Y) : x2.moveTo(X, Y); started = true; }); x2.stroke(); };
+    line(p => (p.genes[3] + p.genes[4]) / 2, "#6e7681");
+    line(p => p.seek, "#f08c32");
+    line(p => p.coopRate, "#57c785");
+  }
+}
+
+$("board").onclick = e => {
+  const r = board.getBoundingClientRect();
+  const x = Math.floor((e.clientX - r.left) / r.width * world.W), y = Math.floor((e.clientY - r.top) / r.height * world.H);
+  const a = world.cells[y * world.W + x];
+  if (!a) { $("inspect").textContent = `(${x}, ${y}): empty land 空地`; return; }
+  const name = a.type < ARCH.length ? ARCH[a.type][0] : "in between";
+  $("inspect").innerHTML = `(${x}, ${y}) <b style="color:${a.type < ARCH.length ? ARCH[a.type][1] : OTHER[1]}">${name}</b> · energy ${a.e.toFixed(2)} ·
+    genes [first ${a.g[0].toFixed(2)}, CC ${a.g[1].toFixed(2)}, CD ${a.g[2].toFixed(2)}, DC ${a.g[3].toFixed(2)}, DD ${a.g[4].toFixed(2)}] ·
+    seek people ${a.seek.toFixed(2)} · remembers ${a.mem.size} · age ${world.round - a.born} · games ${a.games}`;
+};
+$("bPlay").onclick = () => { playing = !playing; $("bPlay").textContent = playing ? "Pause" : "Play"; $("bPlay").classList.toggle("on", playing); };
+$("bStep").onclick = () => { if (playing) $("bPlay").onclick(); world.step(); draw(); drawStats(); };
+$("bReset").onclick = () => resetWorld();
+$("colorBy").onchange = () => draw();
+
+function loop() {
+  if (playing && world.agents.length) { for (let i = 0; i < speed; i++) world.step(); draw(); drawStats(); }
+  requestAnimationFrame(loop);
+}
+buildParams(); legend(); checkPayoffs(); resetWorld(); loop();
+</script>
+</body>
+</html>
