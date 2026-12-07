@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why do languages split? A playground (語言為什麼會分裂？模擬器)</title>
+<style>
+  :root { --bg:#101418; --panel:#171c22; --line:#2a313a; --fg:#d7dde4; --dim:#8b949e; --acc:#f2c14e; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.4 "Segoe UI", system-ui, sans-serif; display:flex; height:100vh; overflow:hidden; }
+  #main { flex:1; display:flex; flex-direction:column; align-items:center; padding:14px; gap:10px; overflow:auto; min-width:0; }
+  #side { width:370px; background:var(--panel); border-left:1px solid var(--line); overflow-y:auto; padding:12px 14px 30px; }
+  h1 { font-size:18px; margin:0; font-weight:600; }
+  h1 small { color:var(--dim); font-weight:400; font-size:13px; }
+  #board { image-rendering: pixelated; image-rendering: crisp-edges; border:1px solid var(--line); background:#0b0e11; cursor:crosshair; }
+  .row { display:flex; gap:10px; align-items:flex-start; flex-wrap:wrap; justify-content:center; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:8px 10px; }
+  #stats { font-variant-numeric: tabular-nums; font-size:13px; min-width:250px; }
+  #stats td { padding:1px 6px; } #stats td:nth-child(2) { text-align:right; }
+  #inspect { font-size:12.5px; color:var(--dim); min-height:36px; max-width:820px; text-align:center; }
+  #inspect .w { display:inline-block; width:10px; height:10px; margin:0 1px; vertical-align:-1px; }
+  details { border-top:1px solid var(--line); padding:6px 0; }
+  summary { cursor:pointer; font-weight:600; padding:3px 0; color:var(--acc); }
+  .p { display:grid; grid-template-columns: 1fr 64px; gap:0 8px; align-items:center; margin:5px 0 2px; }
+  .p label { font-size:13px; } .p label small { color:var(--dim); }
+  .p output { text-align:right; font-variant-numeric: tabular-nums; font-size:13px; color:var(--acc); }
+  .p input[type=range] { grid-column: 1 / span 2; width:100%; margin:2px 0 0; accent-color: var(--acc); }
+  .c { display:flex; gap:8px; align-items:center; margin:6px 0; font-size:13px; } .c input { accent-color: var(--acc); }
+  .hint { color:var(--dim); font-size:12px; margin:2px 0 6px; }
+  .btns { display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 10px; }
+  button, select { background:#222932; color:var(--fg); border:1px solid #3a434e; border-radius:5px; padding:6px 11px; font:inherit; cursor:pointer; }
+  button:hover { border-color:var(--acc); } button.on { background:var(--acc); color:#111; border-color:var(--acc); }
+  .rules { font-size:12.5px; color:var(--dim); } .rules li { margin:3px 0; }
+  canvas.chart { background:#0b0e11; border:1px solid var(--line); display:block; }
+  .key i { display:inline-block; width:14px; height:3px; vertical-align:3px; margin:0 4px 0 10px; }
+</style>
+</head>
+<body>
+<div id="main">
+  <h1>Why do languages split? <small>· 語言為什麼會分裂？</small></h1>
+  <canvas id="board"></canvas>
+  <div id="inspect">Click a square to inspect a creature. 點一格看那隻生物。</div>
+  <div class="row">
+    <div class="card"><table id="stats"></table></div>
+    <div class="card">
+      <div class="hint key">how alike<i style="background:#f2c14e"></i>two random creatures<i style="background:#4fa3e0"></i>two neighbours<i style="background:#5cc98a"></i>group members</div>
+      <canvas id="chart1" class="chart" width="440" height="140"></canvas>
+      <div class="hint key" style="margin-top:6px">genes<i style="background:#b07ce0"></i>mean q (follow the crowd)<i style="background:#e5534b"></i>share "sound different from cheaters"<i style="background:#8b949e"></i>cooperation</div>
+      <canvas id="chart2" class="chart" width="440" height="110"></canvas>
+    </div>
+  </div>
+</div>
+
+<div id="side">
+  <div class="btns">
+    <button id="bPlay" class="on">Pause</button>
+    <button id="bStep">Step</button>
+    <button id="bReset">Reset</button>
+    <select id="colorBy" title="colour by">
+      <option value="lang">colour: language</option>
+      <option value="border">colour: borders between neighbours</option>
+      <option value="group">colour: groups and walls</option>
+      <option value="q">colour: q (follow the crowd)</option>
+      <option value="mD">colour: after being cheated</option>
+      <option value="cls">colour: helping strategy</option>
+    </select>
+  </div>
+  <div class="p"><label>Presets from the video 影片裡的實驗</label><output></output>
+    <select id="preset" style="grid-column:1 / span 2"></select></div>
+  <div id="params"></div>
+  <details>
+    <summary>Rules 規則</summary>
+    <ul class="rules">
+      <li>The map wraps around. Each creature meets its 4 neighbours once per round. 地圖頭尾相連，每隻每回合跟 4 個鄰居各見一次。</li>
+      <li>Vocabulary: L words, K ways to say each. "How alike" = share of words said the same way. 字彙：L 個字，每個字 K 種講法；「多像」= 講法相同的字的比例。</li>
+      <li>Helping: chance = c0 (total stranger) to c1 (speaks exactly like me), on a straight line in between. Helping costs <i>cost</i>; being helped gives <i>benefit</i>, times (1 − λ + λ · how alike). 幫忙機率在 c0（完全陌生）和 c1（講得一模一樣）之間成直線。幫人付出 cost；被幫得到 benefit ×（1 − λ + λ × 相似度）。</li>
+      <li>After each meeting: if the partner helped, with chance |mC| (else |mD|) change one word: m &gt; 0 copy one of their differing words; m &lt; 0 change a shared word to another form. 見面後依對方有沒有幫你，以 |mC| 或 |mD| 的機率改一個字：正的學對方，負的把相同的字改掉。</li>
+      <li>Follow the crowd: when copying, with chance q a random word takes the most common form among me and my neighbours instead. 從眾：學字時，有 q 的機率改成自己和鄰居中最多人用的講法。</li>
+      <li>Chance to have a child = base + points; the child goes to an empty neighbour square with the parent's genes and words (each word may slip). Then each creature dies with chance <i>death</i>. 生小孩的機率 = base + 分數，生在旁邊空格，繼承基因和字彙（字可能講錯）；然後每隻以 death 的機率死亡。</li>
+      <li>Border view: pale language colours, plus a black line between two neighbours that is darker the more words they say differently (identical neighbours: no line). 邊界視圖：淡淡的語言顏色，相鄰兩隻之間畫黑線，不同的字越多線越黑（完全一樣就沒有線）。</li>
+      <li>Group view: bright = speaks exactly like at least half its neighbours; white lines = walls (two group members differing in at least a quarter of the words). 群體視圖：亮的 = 跟至少一半鄰居一模一樣；白線 = 牆（兩個群體成員有四分之一以上的字不同）。</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+// CORE-BEGIN
+// Axelrod-Hammond style world (one-shot PD, local play, local birth, random death) where the tag is a
+// vocabulary that agents inherit, mutate and may change during life. All strategy genes are continuous
+// and start random; nothing pushes languages apart or together except what evolves.
+const DEFAULTS = {
+  size: 50,          // torus side, 4 neighbours
+  initFill: 0.5,     // fraction of cells filled at start (random genes, identical vocabulary)
+  seed: 1,
+  L: 20,             // words per vocabulary
+  K: 8,              // forms per word
+  base: 0.12,        // potential to reproduce at the start of each period
+  cost: 0.01,        // PTR cost of helping
+  benefit: 0.03,     // PTR gain from being helped (when languages are identical or lambda = 0)
+  lambda: 0,         // 0: language is only a label; 1: help is worth benefit * similarity
+  death: 0.10,
+  mutGene: 0.005,    // per strategy gene per birth: mutation chance
+  mutMode: "uniform", // "uniform": resample the gene anywhere in its range; "step": add a small random step
+  mutSigma: 0.05,    // step size (standard deviation) for mutMode "step"
+  mutWord: 0.005,    // per word per birth: random new form
+  immig: 1,          // immigrants per period (random genes)
+  immigLang: "mother", // "mother": speak the original language; "random": random words; "copy": a random agent's
+  blind: false,      // true: cooperation ignores language (uses c1 at all times)
+  langOff: false,    // true: nobody changes language during life (inherit + mutate only)
+  fixM: null,        // [mC, mD] to force the language-change genes for everyone (null = evolve)
+  randomBirth: false, // true: children are placed at a random empty cell anywhere
+  initM: null,       // [mC, mD] starting language-change genes for the first agents (null = uniform random); mutation still uniform
+  majority: 0,       // chance that a "toward" learning event follows the local majority (self + neighbours) instead of copying the partner
+  symM: false,       // true: language change ignores what the partner did (mC used for both)
+  fixC: null,        // [c0, c1] to force the cooperation genes for everyone (null = evolve)
+  qGene: false,      // true: each agent's chance to follow the local majority is its own heritable gene q (replaces "majority")
+  stopMutAt: 0,      // after this period strategy genes stop mutating (0 = never)
+  initQ: null,       // starting q for the first agents (null = uniform random)
+  farTalk: 0,        // chance that a meeting is with a random creature anywhere on the map instead of the neighbour (long-distance contact)
+  deathEarly: null,  // death chance used until round deathUntil (hard times), then "death" (null = off)
+  deathUntil: 0,
+  hyperP: 0,         // chance that a newborn is highly influential (after Nettle 1999, social selection); 0 = off
+  hyperW: 10         // weight of an influential creature's form when others follow the local majority
+};
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+// strategy classes by cooperation genes (c0: toward a total stranger, c1: toward an identical speaker)
+const CLASSES = [["ethno", 0, 1], ["altruist", 1, 1], ["egoist", 0, 0], ["contrarian", 1, 0]];
+
+function createWorld(opts) {
+  const P = Object.assign({}, DEFAULTS, opts || {});
+  const N = P.size, NN = N * N, L = P.L, K = P.K;
+  const rnd = mulberry32(P.seed * 9973 + 17);
+  const occ = new Uint8Array(NN);
+  const voc = new Uint8Array(NN * L);         // vocabulary per cell
+  const gene = new Float32Array(NN * 4);      // c0, c1, mC, mD   (mC, mD in [-1, 1])
+  const ptr = new Float32Array(NN);
+  const conf = new Float32Array(NN);          // q: chance that a learning event follows the local majority
+  const wt = new Float32Array(NN).fill(1);     // influence when others follow the crowd (1, or hyperW for the influential)
+  const nb = new Int32Array(NN * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = y * N + x;
+    nb[i * 4] = y * N + (x + 1) % N; nb[i * 4 + 1] = y * N + (x + N - 1) % N;
+    nb[i * 4 + 2] = ((y + 1) % N) * N + x; nb[i * 4 + 3] = ((y + N - 1) % N) * N + x;
+  }
+  const mother = new Uint8Array(L);           // the original language: word w has form 0
+  const order = new Int32Array(NN);
+  let t = 0, lastCoop = 0, lastGames = 0;
+
+  function randGenes(i) {
+    conf[i] = (P.initQ !== null && t === 0) ? P.initQ : rnd();
+    if (P.fixC) { gene[i * 4] = P.fixC[0]; gene[i * 4 + 1] = P.fixC[1]; } else { gene[i * 4] = rnd(); gene[i * 4 + 1] = rnd(); }
+    if (P.fixM) { gene[i * 4 + 2] = P.fixM[0]; gene[i * 4 + 3] = P.fixM[1]; }
+    else if (P.initM && t === 0) { gene[i * 4 + 2] = P.initM[0]; gene[i * 4 + 3] = P.initM[1]; }
+    else { gene[i * 4 + 2] = rnd() * 2 - 1; gene[i * 4 + 3] = rnd() * 2 - 1; }
+  }
+  function setLang(i, mode) {
+    if (mode === "random") { for (let w = 0; w < L; w++) voc[i * L + w] = Math.floor(rnd() * K); return; }
+    if (mode === "copy") {
+      let j = -1;
+      for (let k = 0; k < 50 && j < 0; k++) { const c = Math.floor(rnd() * NN); if (occ[c]) j = c; }
+      if (j >= 0) { for (let w = 0; w < L; w++) voc[i * L + w] = voc[j * L + w]; return; }
+    }
+    for (let w = 0; w < L; w++) voc[i * L + w] = mother[w];
+  }
+  function sim(i, j) {
+    let s = 0; const a = i * L, b = j * L;
+    for (let w = 0; w < L; w++) if (voc[a + w] === voc[b + w]) s++;
+    return s / L;
+  }
+  // move i's language one word toward (m > 0) or away from (m < 0) j's
+  function shift(i, j, m) {
+    if (P.langOff || m === 0 || rnd() >= Math.abs(m)) return;
+    const a = i * L, b = j * L;
+    const want = m > 0;
+    const q = P.qGene ? conf[i] : P.majority;
+    if (want && q > 0 && rnd() < q) {  // conformist: one random word follows the local majority
+      const w = Math.floor(rnd() * L), cnt = new Float32Array(K); cnt[voc[a + w]] += wt[i];
+      for (let d = 0; d < 4; d++) { const n = nb[i * 4 + d]; if (occ[n]) cnt[voc[n * L + w]] += wt[n]; }
+      let best = voc[a + w];
+      for (let f = 0; f < K; f++) if (cnt[f] > cnt[best]) best = f;
+      voc[a + w] = best; return;
+    }  // toward: pick a differing word; away: pick a shared word
+    let cnt = 0;
+    for (let w = 0; w < L; w++) if ((voc[a + w] !== voc[b + w]) === want) cnt++;
+    if (!cnt) return;
+    let k = Math.floor(rnd() * cnt);
+    for (let w = 0; w < L; w++) if ((voc[a + w] !== voc[b + w]) === want) {
+      if (k-- === 0) {
+        if (want) voc[a + w] = voc[b + w];
+        else { let f = Math.floor(rnd() * (K - 1)); if (f >= voc[b + w]) f++; voc[a + w] = f; }
+        return;
+      }
+    }
+  }
+
+  for (let i = 0; i < NN; i++) if (rnd() < P.initFill) { occ[i] = 1; randGenes(i); setLang(i, "mother"); }
+
+  function shuffled(n) {
+    for (let i = 0; i < n; i++) order[i] = i;
+    for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const tmp = order[i]; order[i] = order[j]; order[j] = tmp; }
+  }
+
+  function step() {
+    t++;
+    // 1. immigration
+    for (let k = 0; k < P.immig; k++) {
+      for (let tries = 0; tries < 20; tries++) {
+        const c = Math.floor(rnd() * NN);
+        if (!occ[c]) { setLang(c, P.immigLang); occ[c] = 1; randGenes(c); break; }
+      }
+    }
+    // 2. interaction: every adjacent pair once, in random order (cells shuffled, right and down edges)
+    for (let i = 0; i < NN; i++) ptr[i] = P.base;
+    shuffled(NN);
+    let coop = 0, games = 0;
+    for (let k = 0; k < NN; k++) {
+      const i = order[k]; if (!occ[i]) continue;
+      for (const d of [0, 2]) {
+        let j = nb[i * 4 + d];
+        if (P.farTalk > 0 && rnd() < P.farTalk) {  // long-distance contact: meet a random creature anywhere instead
+          j = -1;
+          for (let tries = 0; tries < 20 && j < 0; tries++) { const c = Math.floor(rnd() * NN); if (occ[c] && c !== i) j = c; }
+          if (j < 0) continue;
+        }
+        if (!occ[j]) continue;
+        const s = sim(i, j);
+        const se = P.blind ? 1 : s;
+        const pi = gene[i * 4] + (gene[i * 4 + 1] - gene[i * 4]) * se;
+        const pj = gene[j * 4] + (gene[j * 4 + 1] - gene[j * 4]) * se;
+        const ci = rnd() < pi, cj = rnd() < pj;
+        const gain = P.benefit * (1 - P.lambda + P.lambda * s);
+        if (ci) { ptr[i] -= P.cost; ptr[j] += gain; coop++; }
+        if (cj) { ptr[j] -= P.cost; ptr[i] += gain; coop++; }
+        games += 2;
+        // who learns first is random: otherwise the left/upper partner always copies first, the right/lower one then
+        // sees an already-changed partner, and words flow up and left across the map (bug found 2026-12-07)
+        const mi = (cj || P.symM) ? gene[i * 4 + 2] : gene[i * 4 + 3], mj = (ci || P.symM) ? gene[j * 4 + 2] : gene[j * 4 + 3];
+        if (rnd() < 0.5) { shift(i, j, mi); shift(j, i, mj); } else { shift(j, i, mj); shift(i, j, mi); }
+      }
+    }
+    lastCoop = coop; lastGames = games;
+    // 3. reproduction
+    shuffled(NN);
+    for (let k = 0; k < NN; k++) {
+      const i = order[k]; if (!occ[i] || rnd() >= ptr[i]) continue;
+      let c = -1;
+      if (P.randomBirth) {
+        for (let tries = 0; tries < 20 && c < 0; tries++) { const r = Math.floor(rnd() * NN); if (!occ[r]) c = r; }
+      } else {
+        let free = 0;
+        for (let d = 0; d < 4; d++) if (!occ[nb[i * 4 + d]]) free++;
+        if (free) { let r = Math.floor(rnd() * free); for (let d = 0; d < 4; d++) if (!occ[nb[i * 4 + d]] && r-- === 0) c = nb[i * 4 + d]; }
+      }
+      if (c < 0) continue;
+      const mg = (P.stopMutAt && t > P.stopMutAt) ? 0 : P.mutGene;
+      occ[c] = 2;  // born this period (still alive; marked so it does not reproduce again this step)
+      for (let g = 0; g < 4; g++) {
+        let v = gene[i * 4 + g];
+        if (rnd() < mg && !(g >= 2 && P.fixM) && !(g < 2 && P.fixC)) {
+          const lo = g < 2 ? 0 : -1;
+          if (P.mutMode === "step") { const u = Math.max(1e-9, rnd()); v += P.mutSigma * Math.sqrt(-2 * Math.log(u)) * Math.cos(6.283185307 * rnd()); v = Math.min(1, Math.max(lo, v)); }
+          else v = lo + rnd() * (1 - lo);
+        }
+        gene[c * 4 + g] = v;
+      }
+      { let v = conf[i];
+        if (P.qGene && rnd() < mg) {
+          if (P.mutMode === "step") { const u = Math.max(1e-9, rnd()); v += P.mutSigma * Math.sqrt(-2 * Math.log(u)) * Math.cos(6.283185307 * rnd()); v = Math.min(1, Math.max(0, v)); }
+          else v = rnd();
+        }
+        conf[c] = v; }
+      if (P.hyperP > 0) wt[c] = rnd() < P.hyperP ? P.hyperW : 1;
+      for (let w = 0; w < L; w++) voc[c * L + w] = rnd() < P.mutWord ? Math.floor(rnd() * K) : voc[i * L + w];
+      ptr[c] = 0;
+    }
+    // 4. death
+    const dth = (P.deathEarly !== null && t <= P.deathUntil) ? P.deathEarly : P.death;
+    for (let i = 0; i < NN; i++) if (occ[i]) { occ[i] = 1; if (rnd() < dth) occ[i] = 0; }
+    return stats();
+  }
+
+  function stats(full) {
+    let pop = 0; const g = [0, 0, 0, 0]; const cls = [0, 0, 0, 0, 0];
+    const gk = [0, 0, 0], gd = [0, 0, 0]; let awayC = 0, awayD = 0, awayC2 = 0, awayD2 = 0;  // [n, mC, mD] for kin-helpers (c1 >= 0.5) and kin-defectors
+    let snb = 0, nnb = 0, border = 0, mom = 0, sq = 0;
+    for (let i = 0; i < NN; i++) {
+      if (!occ[i]) continue; pop++;
+      for (let k = 0; k < 4; k++) g[k] += gene[i * 4 + k];
+      sq += conf[i];
+      if (gene[i * 4 + 2] < 0) awayC++; if (gene[i * 4 + 3] < 0) awayD++;
+      if (gene[i * 4 + 2] < -0.2) awayC2++; if (gene[i * 4 + 3] < -0.2) awayD2++;
+      const grp = gene[i * 4 + 1] >= 0.5 ? gk : gd; grp[0]++; grp[1] += gene[i * 4 + 2]; grp[2] += gene[i * 4 + 3];
+      let best = -1, bd = 0.3;
+      for (let c = 0; c < 4; c++) {
+        const d = Math.max(Math.abs(gene[i * 4] - CLASSES[c][1]), Math.abs(gene[i * 4 + 1] - CLASSES[c][2]));
+        if (d <= bd) { bd = d; best = c; }
+      }
+      cls[best < 0 ? 4 : best]++;
+      let m = 0; for (let w = 0; w < L; w++) if (voc[i * L + w] === mother[w]) m++;
+      mom += m / L;
+      for (const d of [0, 2]) {
+        const j = nb[i * 4 + d]; if (!occ[j]) continue;
+        const s = sim(i, j); snb += s; nnb++; if (s < 0.5) border++;
+      }
+    }
+    // random pairs
+    const live = []; for (let i = 0; i < NN; i++) if (occ[i]) live.push(i);
+    let srand = 0, nr = 0;
+    if (live.length > 1) for (let k = 0; k < 2000; k++) {
+      const a = live[Math.floor(rnd() * live.length)], b = live[Math.floor(rnd() * live.length)];
+      if (a !== b) { srand += sim(a, b); nr++; }
+    }
+    // dialects: connected components of adjacent agents with similarity >= 0.75, size >= 20
+    let dialects = 0, biggest = 0;
+    if (full !== false) {
+      const lab = new Int32Array(NN).fill(-1); const stack = [];
+      for (const s0 of live) {
+        if (lab[s0] >= 0) continue;
+        let size = 0; lab[s0] = s0; stack.push(s0);
+        while (stack.length) {
+          const i = stack.pop(); size++;
+          for (let d = 0; d < 4; d++) { const j = nb[i * 4 + d]; if (occ[j] && lab[j] < 0 && sim(i, j) >= 0.75) { lab[j] = s0; stack.push(j); } }
+        }
+        if (size >= 20) dialects++;
+        if (size > biggest) biggest = size;
+      }
+    }
+    return {
+      t, pop, coop: lastGames ? lastCoop / lastGames : 0,
+      genes: g.map(v => pop ? v / pop : 0), classes: cls, q: pop ? sq / pop : 0,
+      awayC: pop ? awayC / pop : 0, awayD: pop ? awayD / pop : 0, awayC2: pop ? awayC2 / pop : 0, awayD2: pop ? awayD2 / pop : 0,
+      mHelp: gk[0] ? [gk[1] / gk[0], gk[2] / gk[0]] : [0, 0], mDef: gd[0] ? [gd[1] / gd[0], gd[2] / gd[0]] : [0, 0],
+      simNb: nnb ? snb / nnb : 0, simRand: nr ? srand / nr : 0,
+      border: nnb ? border / nnb : 0, mother: pop ? mom / pop : 0,
+      dialects, biggest: pop ? biggest / pop : 0
+    };
+  }
+
+  // Spatial structure of language (expensive; call at the end of a run):
+  //  curve[d] = mean similarity of agents d cells apart along a row or column (d = 1 .. N/2)
+  //  hist[k]  = share of adjacent pairs that differ in k words (k = 0 .. L)
+  //  disp     = Var(k) / binomial variance with the same mean: 1 = word borders independent, above 1 = borders bundled
+  //  bundle   = mean k among adjacent pairs that differ at all
+  function structure() {
+    const H = N >> 1, cs = new Float64Array(H + 1), cn = new Float64Array(H + 1);
+    const hist = new Float64Array(L + 1); let n = 0, sk = 0, sk2 = 0, nd = 0, skd = 0;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const i = y * N + x; if (!occ[i]) continue;
+      for (let d = 1; d <= H; d++) {
+        const r = y * N + (x + d) % N, u = ((y + d) % N) * N + x;
+        if (occ[r]) { cs[d] += sim(i, r); cn[d]++; }
+        if (occ[u]) { cs[d] += sim(i, u); cn[d]++; }
+      }
+      for (const dd of [0, 2]) {
+        const j = nb[i * 4 + dd]; if (!occ[j]) continue;
+        const k = Math.round((1 - sim(i, j)) * L); hist[k]++; n++; sk += k; sk2 += k * k;
+        if (k) { nd++; skd += k; }
+      }
+    }
+    // grouped: agents identical to at least half of their occupied neighbours (members of a speech group, not loners)
+    const grp = new Uint8Array(NN); let ng = 0, pop = 0;
+    for (let i = 0; i < NN; i++) {
+      if (!occ[i]) continue; pop++; let o = 0, same = 0;
+      for (let d = 0; d < 4; d++) { const j = nb[i * 4 + d]; if (occ[j]) { o++; if (sim(i, j) === 1) same++; } }
+      if (o && same * 2 >= o) { grp[i] = 1; ng++; }
+    }
+    // walls: adjacent pairs of grouped agents that speak differently; wall height = mean words that differ
+    let nw = 0, sw = 0, nwSteep = 0;
+    for (let i = 0; i < NN; i++) if (grp[i]) for (const dd of [0, 2]) {
+      const j = nb[i * 4 + dd]; if (!grp[j]) continue;
+      const k = Math.round((1 - sim(i, j)) * L); if (k) { nw++; sw += k; if (k >= L / 4) nwSteep++; }
+    }
+    const curve = []; for (let d = 1; d <= H; d++) curve.push(cn[d] ? cs[d] / cn[d] : 0);
+    const mk = n ? sk / n : 0, vk = n ? sk2 / n - mk * mk : 0, bin = mk * (1 - mk / L);
+    return { curve, hist: Array.from(hist, v => n ? v / n : 0), disp: bin > 0 ? vk / bin : 0, bundle: nd ? skd / nd : 0,
+      grouped: pop ? ng / pop : 0, wallH: nw ? sw / nw : 0, wallSteep: nw ? nwSteep / nw : 0 };
+  }
+
+  return { P, N, L, K, occ, voc, gene, conf, step, stats, sim, structure, get t() { return t; } };
+}
+// CORE-END
+</script>
+
+<script>
+// ---------------------------------------------------------------- UI
+const PARAMS = [
+  ["World (applied on Reset) 世界設定（按 Reset 生效）", true, [
+    ["size", "Map size 地圖邊長", 20, 200, 10], ["initFill", "Starting fill 初始密度", 0.05, 1, 0.05],
+    ["seed", "Random seed 亂數種子", 1, 999, 1], ["L", "Words 字數", 4, 60, 1], ["K", "Ways to say each word 每字講法數", 2, 20, 1],
+    ["initQ", "Starting q (-1 = random) 初始從眾 q", -1, 1, 0.05],
+    ["deathEarly", "Hard times: death chance at first (-1 = off) 艱困時期死亡率", -1, 0.3, 0.005],
+    ["deathUntil", "Hard times last until round 艱困時期持續到第幾回合", 0, 40000, 500],
+  ]],
+  ["Points 分數（即時生效）", false, [
+    ["base", "Base chance to have a child 基本生育機率", 0, 0.5, 0.01], ["cost", "Cost of helping 幫人的成本", 0, 0.05, 0.001],
+    ["benefit", "Benefit of being helped 被幫的好處", 0, 0.1, 0.001], ["lambda", "λ: help is worth more when alike 講同一種話更划算", 0, 1, 0.05],
+    ["death", "Death chance / round 死亡率", 0, 0.5, 0.01], ["immig", "Newcomers / round 每回合新移民", 0, 10, 1],
+    ["farTalk", "Long-distance contact: chance a meeting is with anyone on the map 遠距接觸", 0, 1, 0.005],
+  ]],
+  ["Innovation and evolution 創新與演化（即時生效）", false, [
+    ["mutWord", "Slip: chance per word per child 講錯（每字每次出生）", 0, 0.1, 0.001],
+    ["mutGene", "Gene mutation chance 基因突變機率", 0, 0.2, 0.005], ["mutSigma", "Step size (step mode) 突變步幅", 0, 0.5, 0.01],
+    ["majority", "Follow the crowd for everyone (when q is not a gene) 所有人從眾機率", 0, 1, 0.05],
+  ]],
+];
+const CHECKS = [
+  ["qGene", "q is a heritable gene (otherwise everyone uses the slider above) q 是會遺傳的基因"],
+  ["blind", "Language doesn't matter for helping 幫忙不看語言"],
+  ["langOff", "Nobody learns after birth 出生後不再學字"],
+  ["stepMode", "Genes mutate in small steps (else: random reset) 基因小步突變"],
+];
+const FIXES = [["fixM", "Fix learning genes for everyone 固定學字基因", "mC", "mD", -1], ["fixC", "Fix helping genes for everyone 固定幫忙基因", "c0", "c1", 0]];
+const PRESETS = {
+  "default (all genes random) 預設": {},
+  "sanity check: one language 基本檢查": { initM: [0.5, 0.5], fixM: [0.5, 0.5], mutGene: 0.05, immig: 0, mutMode: "step", mutWord: 0 },
+  "let everything evolve 全部放手": { mutGene: 0.05, immig: 0, mutMode: "step", mutWord: 0 },
+  "the hardest test 最嚴格的考驗": { initM: [0.5, 0.5], mutGene: 0.05, immig: 0, mutMode: "step", mutWord: 0 },
+  "hardest test + shared language pays 加上 λ": { initM: [0.5, 0.5], lambda: 1, mutGene: 0.05, immig: 0, mutMode: "step", mutWord: 0 },
+  "copy one person 向一個人學": { initM: [0.5, 0.5], fixM: [0.5, 0.5], immig: 0, mutMode: "step", mutWord: 0.01, mutGene: 0.05, blind: true },
+  "follow the crowd 從眾": { initM: [0.5, 0.5], fixM: [0.5, 0.5], immig: 0, mutMode: "step", majority: 1, mutWord: 0.01, mutGene: 0.05, blind: true },
+  "families only 只有家族": { initM: [0.5, 0.5], fixM: [0.5, 0.5], immig: 0, mutMode: "step", mutWord: 0.01, mutGene: 0.05, blind: true, langOff: true },
+  "q evolves, favour own kind q 演化：偏心自己人": { initM: [0.5, 0.5], fixM: [0.5, 0.5], immig: 0, mutMode: "step", mutWord: 0.01, fixC: [0, 1], mutGene: 0.05, initQ: 0, qGene: true },
+  "q evolves, shared language pays q 演化：λ": { initM: [0.5, 0.5], lambda: 1, fixM: [0.5, 0.5], immig: 0, mutMode: "step", mutWord: 0.01, mutGene: 0.05, initQ: 0, qGene: true },
+  "q evolves, language doesn't matter q 演化：不看語言": { initM: [0.5, 0.5], fixM: [0.5, 0.5], immig: 0, mutMode: "step", mutWord: 0.01, mutGene: 0.05, blind: true, initQ: 0, qGene: true },
+  "copy one person + long-distance contact 向一個人學＋遠距接觸": { initM: [0.5, 0.5], fixM: [0.5, 0.5], immig: 0, mutMode: "step", mutWord: 0.01, mutGene: 0.05, blind: true, farTalk: 0.1 },
+  "hard times, then a full planet 艱困時期之後鋪滿": { initM: [0.5, 0.5], fixM: [0.5, 0.5], immig: 0, mutMode: "step", majority: 1, mutWord: 0.01, mutGene: 0.05, blind: true, death: 0.03, deathEarly: 0.12, deathUntil: 10000 },
+};
+
+let cur, world, playing = true, speed = 1, hist = [], last;
+const $ = id => document.getElementById(id);
+const fmt = v => Math.abs(v) >= 100 || Number.isInteger(v) ? String(v) : (+v).toFixed(Math.abs(v) < 0.1 ? 3 : 2);
+
+function applyPreset(name) {
+  cur = Object.assign({}, DEFAULTS, { size: 100 }, PRESETS[name]);
+  cur.initQ = cur.initQ === null ? -1 : cur.initQ;
+  cur.deathEarly = cur.deathEarly === null ? -1 : cur.deathEarly;
+  buildParams(); resetWorld();
+}
+function opts() {
+  const o = Object.assign({}, cur); if (o.initQ < 0) o.initQ = null; if (o.deathEarly < 0) o.deathEarly = null; return o;
+}
+
+function buildParams() {
+  const box = $("params"); box.innerHTML = "";
+  const sp = document.createElement("div"); sp.className = "p";
+  sp.innerHTML = `<label>Rounds per frame 每格畫面跑幾回合</label><output id="o_speed">${speed}</output><input id="i_speed" type="range" min="1" max="50" step="1" value="${speed}">`;
+  box.appendChild(sp);
+  $("i_speed").oninput = e => { speed = +e.target.value; $("o_speed").textContent = speed; };
+  PARAMS.forEach(([title, onReset, list]) => {
+    const d = document.createElement("details"); d.open = true;
+    d.innerHTML = `<summary>${title}</summary>`;
+    for (const [k, label, lo, hi, step] of list) {
+      const p = document.createElement("div"); p.className = "p";
+      p.innerHTML = `<label>${label}</label><output id="o_${k}">${fmt(cur[k])}</output><input type="range" min="${lo}" max="${hi}" step="${step}" value="${cur[k]}">`;
+      d.appendChild(p);
+      p.querySelector("input").oninput = e => { cur[k] = +e.target.value; $("o_" + k).textContent = fmt(cur[k]); if (!onReset && world) world.P[k] = cur[k]; };
+    }
+    box.appendChild(d);
+  });
+  const d = document.createElement("details"); d.open = true; d.innerHTML = `<summary>Switches 開關（即時生效）</summary>`;
+  for (const [k, label] of CHECKS) {
+    const c = document.createElement("label"); c.className = "c";
+    const on = k === "stepMode" ? cur.mutMode === "step" : !!cur[k];
+    c.innerHTML = `<input type="checkbox" ${on ? "checked" : ""}>${label}`;
+    c.querySelector("input").onchange = e => {
+      if (k === "stepMode") cur.mutMode = e.target.checked ? "step" : "uniform"; else cur[k] = e.target.checked;
+      if (world) { world.P.mutMode = cur.mutMode; world.P[k] = cur[k]; }
+    };
+    d.appendChild(c);
+  }
+  for (const [k, label, a, b, lo] of FIXES) {
+    const v = cur[k] || [0.5, 0.5];
+    const c = document.createElement("div");
+    c.innerHTML = `<label class="c"><input type="checkbox" ${cur[k] ? "checked" : ""}>${label}</label>
+      <div class="p"><label>${a}</label><output>${fmt(v[0])}</output><input type="range" min="${lo}" max="1" step="0.05" value="${v[0]}"></div>
+      <div class="p"><label>${b}</label><output>${fmt(v[1])}</output><input type="range" min="${lo}" max="1" step="0.05" value="${v[1]}"></div>`;
+    const [cb, r0, r1] = c.querySelectorAll("input"), outs = c.querySelectorAll("output");
+    const upd = () => {
+      outs[0].textContent = fmt(+r0.value); outs[1].textContent = fmt(+r1.value);
+      cur[k] = cb.checked ? [+r0.value, +r1.value] : null;
+      if (world) { world.P[k] = cur[k]; if (cur[k]) fixAll(k); }
+    };
+    cb.onchange = upd; r0.oninput = upd; r1.oninput = upd;
+    d.appendChild(c);
+  }
+  box.appendChild(d);
+}
+function fixAll(k) {  // write the fixed genes into everyone alive
+  const off = k === "fixM" ? 2 : 0, v = cur[k], NN = world.N * world.N;
+  for (let i = 0; i < NN; i++) if (world.occ[i]) { world.gene[i * 4 + off] = v[0]; world.gene[i * 4 + off + 1] = v[1]; }
+}
+
+// language colour: a fixed random projection of the vocabulary to RGB (similar languages, similar colours)
+let PROJ;
+function makeProj(L, K) {
+  const r = mulberry32(7), g = () => { const u = Math.max(1e-9, r()); return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.283185307 * r()); };
+  PROJ = new Float32Array(L * K * 3); for (let i = 0; i < PROJ.length; i++) PROJ[i] = g();
+}
+const board = $("board"), bctx = board.getContext("2d");
+const small = document.createElement("canvas"), sctx = small.getContext("2d");  // 1 pixel per cell, scaled up onto the board
+let img, PX = 4;
+function resetWorld() {
+  world = createWorld(opts()); hist = [];
+  makeProj(world.L, world.K);
+  small.width = world.N; small.height = world.N;
+  PX = Math.max(2, Math.floor(Math.min(760, window.innerHeight - 320) / world.N));
+  board.width = world.N * PX; board.height = world.N * PX;
+  board.style.width = world.N * PX + "px"; board.style.height = world.N * PX + "px";
+  img = sctx.createImageData(world.N, world.N);
+  last = world.stats(false); record(last); draw(); drawStats();
+}
+
+function grouping() {  // grouped flags and wall edges (right, down)
+  const N = world.N, NN = N * N, L = world.L, occ = world.occ, grp = new Uint8Array(NN), wall = new Uint8Array(NN * 2);
+  const nbr = i => { const x = i % N, y = (i / N) | 0; return [y * N + (x + 1) % N, ((y + 1) % N) * N + x, y * N + (x + N - 1) % N, ((y + N - 1) % N) * N + x]; };
+  let ng = 0, pop = 0;
+  for (let i = 0; i < NN; i++) {
+    if (!occ[i]) continue; pop++; let o = 0, s = 0;
+    for (const j of nbr(i)) if (occ[j]) { o++; if (world.sim(i, j) === 1) s++; }
+    if (o && 2 * s >= o) { grp[i] = 1; ng++; }
+  }
+  for (let i = 0; i < NN; i++) if (grp[i]) { const n = nbr(i); for (let d = 0; d < 2; d++) if (grp[n[d]] && (1 - world.sim(i, n[d])) * L >= L / 4) wall[i * 2 + d] = 1; }
+  return { grp, wall, share: pop ? ng / pop : 0 };
+}
+
+function draw() {
+  const mode = $("colorBy").value, N = world.N, L = world.L, K = world.K, d = img.data, occ = world.occ, voc = world.voc, gene = world.gene;
+  const G = mode === "group" ? grouping() : null;
+  const sc = 1 / Math.sqrt(L);
+  for (let i = 0; i < N * N; i++) {
+    let c;
+    if (!occ[i]) c = [16, 20, 24];
+    else if (mode === "q") { const q = world.conf[i]; c = [60 + 116 * q, 66 + 58 * q, 80 + 144 * q]; }
+    else if (mode === "mD") { const m = gene[i * 4 + 3]; c = m < 0 ? [229, 83, 75] : [60 + 32 * m, 80 + 121 * m, 70 + 68 * m]; }
+    else if (mode === "cls") {  // corners: egoist red (0,0), ethnocentric yellow (0,1), altruist green (1,1), contrarian purple (1,0)
+      const a = gene[i * 4], b = gene[i * 4 + 1], E = [229, 83, 75], Y = [242, 193, 78], A = [92, 201, 138], C = [176, 124, 224];
+      c = [0, 1, 2].map(k => (1 - a) * (1 - b) * E[k] + (1 - a) * b * Y[k] + a * b * A[k] + a * (1 - b) * C[k]); }
+    else {
+      let x = [0, 0, 0];
+      for (let w = 0; w < L; w++) { const o = (w * K + voc[i * L + w]) * 3; x[0] += PROJ[o]; x[1] += PROJ[o + 1]; x[2] += PROJ[o + 2]; }
+      x = x.map(v => Math.min(1, Math.max(0, 0.5 + 0.28 * v * sc)));
+      const m = (x[0] + x[1] + x[2]) / 3; x = x.map(v => Math.min(1, Math.max(0.08, m + 1.6 * (v - m))));
+      c = x.map(v => v * 255);
+      if (G && !G.grp[i]) { const g = (c[0] + c[1] + c[2]) / 3; c = c.map(v => (0.35 * g + 0.15 * v) * 0.8); }
+      if (mode === "border") c = c.map(v => 0.3 * v + 0.7 * 255);  // pale fill, so the border lines stand out
+    }
+    d[4 * i] = c[0]; d[4 * i + 1] = c[1]; d[4 * i + 2] = c[2]; d[4 * i + 3] = 255;
+  }
+  sctx.putImageData(img, 0, 0);
+  bctx.imageSmoothingEnabled = false;
+  bctx.drawImage(small, 0, 0, N * PX, N * PX);
+  const lw = Math.max(1, Math.round(PX / 3));
+  const edge = (x, y, right) => right ? bctx.fillRect((x + 1) * PX - lw / 2, y * PX, lw, PX) : bctx.fillRect(x * PX, (y + 1) * PX - lw / 2, PX, lw);
+  if (mode === "border") {  // black line between neighbours, more opaque the more words differ (0 differences: no line)
+    const byK = Array.from({ length: L + 1 }, () => []);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const i = y * N + x; if (!occ[i]) continue;
+      if (x < N - 1 && occ[i + 1]) byK[Math.round((1 - world.sim(i, i + 1)) * L)].push(x, y, 1);
+      if (y < N - 1 && occ[i + N]) byK[Math.round((1 - world.sim(i, i + N)) * L)].push(x, y, 0);
+    }
+    for (let k = 1; k <= L; k++) {
+      const a = byK[k]; if (!a.length) continue;
+      bctx.fillStyle = `rgba(0,0,0,${(k / L).toFixed(3)})`;
+      for (let n = 0; n < a.length; n += 3) edge(a[n], a[n + 1], a[n + 2]);
+    }
+  }
+  if (G) {  // walls: white lines between group members that differ in at least a quarter of the words
+    bctx.fillStyle = "rgba(255,255,255,0.9)";
+    for (let i = 0; i < N * N; i++) for (let k = 0; k < 2; k++) if (G.wall[i * 2 + k]) {
+      const x = i % N, y = (i / N) | 0;
+      if ((k === 0 && x < N - 1) || (k === 1 && y < N - 1)) edge(x, y, k === 0);
+    }
+  }
+}
+
+function record(s) {
+  if (s.t % 10 !== 0 && s.t !== 0) return;
+  const g = s.t % 100 === 0 ? grouping().share : (hist.length ? hist[hist.length - 1].grouped : 0);
+  hist.push({ t: s.t, simRand: s.simRand, simNb: s.simNb, grouped: g, q: s.q, awayD: s.awayD, coop: s.coop });
+}
+
+function drawStats() {
+  const s = last, pop = s.pop;
+  let rows = `<tr><td>round 回合</td><td>${s.t}</td></tr><tr><td>population 族群</td><td>${pop}</td></tr>
+    <tr><td>two random creatures alike 隨機兩隻多像</td><td>${(100 * s.simRand).toFixed(1)}%</td></tr>
+    <tr><td>two neighbours alike 鄰居多像</td><td>${(100 * s.simNb).toFixed(1)}%</td></tr>
+    <tr><td>chance level 純機率</td><td>${(100 / world.K).toFixed(1)}%</td></tr>
+    <tr><td>group members 群體成員</td><td>${hist.length ? (100 * hist[hist.length - 1].grouped).toFixed(1) + "%" : "-"}</td></tr>
+    <tr><td>mean q 平均從眾</td><td>${s.q.toFixed(2)}</td></tr>
+    <tr><td>sound different from cheaters 跟騙子唱反調</td><td>${(100 * s.awayD).toFixed(1)}%</td></tr>
+    <tr><td>helping rate 幫忙率</td><td>${(100 * s.coop).toFixed(1)}%</td></tr>
+    <tr><td>mean genes c0 · c1 · mC · mD</td><td>${s.genes.map(v => v.toFixed(2)).join(" · ")}</td></tr>`;
+  if (!pop) rows += `<tr><td colspan="2" style="color:#e5534b">Everyone is gone. 全滅了。</td></tr>`;
+  $("stats").innerHTML = rows;
+  const h = hist, step = Math.max(1, Math.ceil(h.length / 440)), pts = h.filter((_, i) => i % step === 0);
+  const plot = (cv, lines) => {
+    const x = cv.getContext("2d"), W = cv.width, H = cv.height; x.clearRect(0, 0, W, H);
+    x.strokeStyle = "#2a313a"; x.beginPath(); x.moveTo(0, H / 2); x.lineTo(W, H / 2); x.stroke();
+    if (pts.length < 2) return;
+    for (const [f, col] of lines) { x.strokeStyle = col; x.lineWidth = 1.5; x.beginPath();
+      pts.forEach((p, i) => { const X = i / (pts.length - 1) * W, Y = H - 2 - f(p) * (H - 4); i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); x.stroke(); }
+    x.fillStyle = "#8b949e"; x.font = "11px Segoe UI"; x.fillText(`round ${pts[pts.length - 1].t}`, W - 80, 12);
+  };
+  plot($("chart1"), [[p => p.simRand, "#f2c14e"], [p => p.simNb, "#4fa3e0"], [p => p.grouped, "#5cc98a"]]);
+  plot($("chart2"), [[p => p.coop, "#8b949e"], [p => p.awayD, "#e5534b"], [p => p.q, "#b07ce0"]]);
+}
+
+$("board").onclick = e => {
+  const r = board.getBoundingClientRect(), N = world.N;
+  const x = Math.floor((e.clientX - r.left) / r.width * N), y = Math.floor((e.clientY - r.top) / r.height * N), i = y * N + x;
+  if (!world.occ[i]) { $("inspect").textContent = `(${x}, ${y}): empty 空地`; return; }
+  const g = world.gene, PAL = ["#8FA35A", "#4FA3E0", "#E5534B", "#F2C14E", "#B07CE0", "#5CC98A", "#F28FB0", "#E08A4F"];
+  const words = Array.from({ length: world.L }, (_, w) => { const f = world.voc[i * world.L + w]; return `<span class="w" title="word ${w + 1}: form ${f + 1}" style="background:${PAL[f % 8]}"></span>`; }).join("");
+  $("inspect").innerHTML = `(${x}, ${y}) words ${words}<br>help a stranger c0 ${g[i * 4].toFixed(2)} · help an identical speaker c1 ${g[i * 4 + 1].toFixed(2)} ·
+    after help mC ${g[i * 4 + 2].toFixed(2)} · after cheating mD ${g[i * 4 + 3].toFixed(2)} · follow the crowd q ${world.conf[i].toFixed(2)}`;
+};
+$("bPlay").onclick = () => { playing = !playing; $("bPlay").textContent = playing ? "Pause" : "Play"; $("bPlay").classList.toggle("on", playing); };
+$("bStep").onclick = () => { if (playing) $("bPlay").onclick(); last = world.step(); record(last); draw(); drawStats(); };
+$("bReset").onclick = () => resetWorld();
+$("colorBy").onchange = () => draw();
+$("preset").innerHTML = Object.keys(PRESETS).map(n => `<option>${n}</option>`).join("");
+$("preset").onchange = e => applyPreset(e.target.value);
+
+function loop() {
+  if (playing && last.pop) {
+    for (let i = 0; i < speed && last.pop; i++) { last = world.step(); record(last); }
+    draw(); drawStats();
+  }
+  requestAnimationFrame(loop);
+}
+applyPreset(Object.keys(PRESETS)[0]); loop();
+</script>
+</body>
+</html>
