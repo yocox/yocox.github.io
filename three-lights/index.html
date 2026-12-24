@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>三道光一塊石</title>
+<meta name="claude:search" content="An interactive 3D shadow sculpture: one ivory object floats in the corner of a red, ochre and blue room, and three lights cast its shadow as three different Chinese characters, 平安夜. Drag to turn it and the characters fall apart, let go and they return. Stand at each light, or type any three characters to carve a new sculpture. Also known as shadow art, an ambigram or trip-let sculpture, like the Gödel Escher Bach cover.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;900&display=swap">
+<style>
+:root{color-scheme:dark;--ivory:#fff4df;--ink:#2b1206;--floor:#143063}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--floor);color:var(--ivory);font:16px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow:hidden;position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-4px}
+canvas:active{cursor:grabbing}
+header,.dock{position:absolute;pointer-events:none}
+header{left:clamp(16px,3.4vw,48px);top:clamp(14px,3vw,40px);max-width:20em}
+h1{font-size:clamp(28px,3.6vw,46px);font-weight:900;line-height:1.12;margin:0 0 .3em}
+p{margin:0}
+.dock{left:clamp(16px,3.4vw,48px);right:clamp(16px,3.4vw,48px);bottom:clamp(14px,3vw,36px);display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+.dock>*{pointer-events:auto}
+.dock p{font-size:14px;margin-bottom:6px}
+.row{display:flex;gap:6px}
+button,input{font:inherit;height:48px;border-radius:3px;border:0}
+button{background:var(--ivory);color:var(--ink);font-weight:900;cursor:pointer;padding:0 16px}
+#views button{width:48px;padding:0;font-size:22px;background:#fff4df2b;color:var(--ivory)}
+#views button:hover{background:#fff4df4d}
+#views button[aria-pressed=true]{background:var(--ivory);color:var(--ink)}
+input{width:6.4em;padding:0 12px;background:#0a1c40;color:var(--ivory);font-size:18px;font-weight:900;letter-spacing:.12em}
+:focus-visible{outline:3px solid var(--ivory);outline-offset:3px}
+button:disabled{opacity:.55;cursor:wait}
+@media(max-width:640px){.dock{flex-direction:column;align-items:stretch;gap:10px}.dock p{margin-bottom:4px}h1{font-size:28px}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="img" aria-label="懸在房間角落的雕塑，三面牆上各有一個字的影子。用滑鼠或方向鍵轉動。"></canvas>
+<header>
+  <h1>一塊石頭<br>三道光</h1>
+  <p id="hint">轉動它，字會散掉。放開手，字會回來。</p>
+</header>
+<div class="dock">
+  <div>
+    <p id="vlabel">站到光的位置</p>
+    <div class="row" id="views"></div>
+  </div>
+  <form id="f">
+    <p id="fit" aria-live="polite">雕刻中</p>
+    <div class="row"><input id="txt" aria-label="要雕刻的三個字" value="平安夜" autocomplete="off"><button id="go">重新雕刻</button></div>
+  </form>
+</div>
+
+<script>
+{
+/* ---------- 1. The carver. Runs in a worker; pure function of three glyph images. ---------- */
+function carve(imgs, N) {
+  const PAD = 4, NN = N * N;
+  // Join separate strokes of a glyph with the shortest possible link: a silhouette in pieces means a stone in pieces.
+  function bridge(m) {
+    for (let guard = 0; guard < 12; guard++) {
+      const lab = new Int32Array(NN), parts = [];
+      for (let s = 0; s < NN; s++) if (m[s] > .5 && !lab[s]) {
+        const id = parts.length + 1, q = [s]; lab[s] = id;
+        for (let h = 0; h < q.length; h++) { const p = q[h]; for (const d of [1, -1, N, -N]) if (m[p + d] > .5 && !lab[p + d]) { lab[p + d] = id; q.push(p + d); } }
+        parts.push(q);
+      }
+      if (parts.length < 2) return;
+      parts.sort((a, b) => a.length - b.length);
+      const own = lab[parts[0][0]]; let best = 1e9, P, Q;
+      const edge = p => m[p + 1] <= .5 || m[p - 1] <= .5 || m[p + N] <= .5 || m[p - N] <= .5;
+      const rest = []; for (let i = 0; i < NN; i++) if (lab[i] && lab[i] !== own && edge(i)) rest.push(i);
+      for (const p of parts[0]) if (edge(p)) for (const q of rest) {
+        const d = (p % N - q % N) ** 2 + ((p / N | 0) - (q / N | 0)) ** 2; if (d < best) { best = d; P = p; Q = q; }
+      }
+      const n = Math.ceil(Math.sqrt(best)) + 1;
+      for (let t = 0; t <= n; t++) dab(m, P % N + (Q % N - P % N) * t / n, (P / N | 0) + ((Q / N | 0) - (P / N | 0)) * t / n, 2.1);
+    }
+  }
+  function dab(m, cx, cy, r) {
+    for (let y = Math.max(PAD, Math.floor(cy - r - 1)); y <= Math.min(N - 1 - PAD, cy + r + 1); y++)
+      for (let x = Math.max(PAD, Math.floor(cx - r - 1)); x <= Math.min(N - 1 - PAD, cx + r + 1); x++) {
+        const v = Math.min(1, Math.max(0, r + .5 - Math.hypot(x - cx, y - cy))); if (v > m[y * N + x]) m[y * N + x] = v;
+      }
+  }
+  function counters(m) { // the enclosed spaces of a letterform: what makes it legible, so costly to fill
+    const o = new Uint8Array(NN), q = [0]; o[0] = 1;
+    for (let h = 0; h < q.length; h++) { const p = q[h], x = p % N, y = p / N | 0; for (const [d, ok] of [[1, x < N - 1], [-1, x > 0], [N, y < N - 1], [-N, y > 0]]) if (ok && !o[p + d] && m[p + d] <= .5) { o[p + d] = 1; q.push(p + d); } }
+    return o.map((v, i) => !v && m[i] <= .5 ? 1 : 0);
+  }
+  function dist(m) { // distance to ink, chamfer
+    const d = new Float32Array(NN).fill(1e4);
+    for (let i = 0; i < NN; i++) if (m[i] > .5) d[i] = 0;
+    for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const i = y * N + x; d[i] = Math.min(d[i], d[i - 1] + 1, d[i - N] + 1, d[i - N - 1] + 1.41, d[i - N + 1] + 1.41); }
+    for (let y = N - 2; y > 0; y--) for (let x = N - 2; x > 0; x--) { const i = y * N + x; d[i] = Math.min(d[i], d[i + 1] + 1, d[i + N] + 1, d[i + N + 1] + 1.41, d[i + N - 1] + 1.41); }
+    return d;
+  }
+  // Index every image by world axes: A[y,z] left wall, B[y,x] right wall, C[z,x] floor.
+  const A = new Float32Array(NN), B = new Float32Array(NN), C = new Float32Array(NN);
+  const orig = imgs.map(m => m.slice()); // the untouched letterforms, for an honest score
+  imgs.forEach(bridge);
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    A[(N - 1 - r) * N + N - 1 - c] = imgs[0][r * N + c];
+    B[(N - 1 - r) * N + c] = imgs[1][r * N + c];
+    C[r * N + c] = imgs[2][r * N + c];
+  }
+  const want = [A, B, C].map(m => m.slice());
+  const holes = want.map(counters), cost = (m, k) => { const d = dist(m); for (let i = 0; i < NN; i++) if (holes[k][i] && d[i] > 0) d[i] += 7; return d; };
+  // Projections of the solid A∩B∩C.
+  function project() {
+    const a = new Uint8Array(NN), b = new Uint8Array(NN), c = new Uint8Array(NN);
+    for (let y = 0; y < N; y++) for (let z = 0; z < N; z++) if (A[y * N + z] > .5)
+      for (let x = 0; x < N; x++) if (B[y * N + x] > .5 && C[z * N + x] > .5) { a[y * N + z] = 1; b[y * N + x] = 1; c[z * N + x] = 1; }
+    return [a, b, c];
+  }
+  // Where one glyph asks for stone that the others forbid, thicken the nearest strokes just enough.
+  const LIMIT = 14;
+  for (let it = 0; it < 6; it++) {
+    const got = project(), dA = cost(A, 0), dB = cost(B, 1), dC = cost(C, 2); let n = 0;
+    const fix = (W, g, d1, d2, i1, i2, M1, M2) => {
+      for (let p = 0; p < N; p++) for (let q = 0; q < N; q++) if (W[p * N + q] > .5 && !g[p * N + q]) {
+        let best = LIMIT, k = -1;
+        for (let t = PAD; t < N - PAD; t++) { const e = d1[i1(p, q, t)] + d2[i2(p, q, t)]; if (e < best) { best = e; k = t; } }
+        if (k < 0) continue; n++;
+        const u = i1(p, q, k), v = i2(p, q, k);
+        if (d1[u] > 0) dab(M1, u % N, u / N | 0, 1); if (d2[v] > 0) dab(M2, v % N, v / N | 0, 1);
+      }
+    };
+    fix(want[0], got[0], dB, dC, (y, z, x) => y * N + x, (y, z, x) => z * N + x, B, C);
+    fix(want[1], got[1], dA, dC, (y, x, z) => y * N + z, (y, x, z) => z * N + x, A, C);
+    fix(want[2], got[2], dA, dB, (z, x, y) => y * N + z, (z, x, y) => y * N + x, A, B);
+    if (!n) break;
+  }
+  const soft = m => { const o = new Float32Array(NN); for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const i = y * N + x; o[i] = m[i] * .4 + (m[i - 1] + m[i + 1] + m[i - N] + m[i + N]) * .11 + (m[i - N - 1] + m[i - N + 1] + m[i + N - 1] + m[i + N + 1]) * .04; } return o; };
+  const box = new Float32Array(NN); for (let y = PAD; y < N - PAD; y++) for (let x = PAD; x < N - PAD; x++) box[y * N + x] = 1;
+  const S = [soft(A), soft(B), soft(C)], X = soft(box), unit = 2 / (N - 2 * PAD), mid = (N - 1) / 2;
+
+  // The solid itself. Crumbs too small to matter are swept away; what is left is counted and its true shadows scored.
+  const V = new Uint8Array(N * NN), crumbs = []; let pieces = 0, total = 0;
+  for (let z = 0, i = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, i++) if (Math.min(S[0][y * N + z], S[1][y * N + x], S[2][z * N + x]) > .5) { V[i] = 1; total++; }
+  for (let s = 0; s < V.length; s++) if (V[s] === 1) {
+    const q = [s]; V[s] = 2;
+    for (let h = 0; h < q.length; h++) for (const d of [1, -1, N, -N, NN, -NN]) if (V[q[h] + d] === 1) { V[q[h] + d] = 2; q.push(q[h] + d); }
+    if (q.length < total * .01) for (const p of q) { V[p] = 0; crumbs.push(p); } else pieces++;
+  }
+  const seen = [0, 1, 2].map(() => new Uint8Array(NN));
+  for (let z = 0, i = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, i++) if (V[i]) { seen[0][(N - 1 - y) * N + N - 1 - z] = 1; seen[1][(N - 1 - y) * N + x] = 1; seen[2][z * N + x] = 1; }
+  const fit = seen.map((g, k) => { let i = 0, u = 0; for (let j = 0; j < NN; j++) { const w = orig[k][j] > .5; if (w && g[j]) i++; if (w || g[j]) u++; } return i / u; });
+
+  function mesh(a, b, c, last) { // naive surface nets
+    const F = new Float32Array(N * NN);
+    for (let z = 0, i = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, i++) F[i] = Math.min(a[y * N + z], b[y * N + x], c[z * N + x]) - .5;
+    if (last) for (const p of crumbs) F[p] = -.3;
+    // coarse occupancy, blurred, for ambient occlusion
+    const G = N >> 1, GG = G * G; let O = new Float32Array(G * GG);
+    for (let z = 0; z < G; z++) for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) O[z * GG + y * G + x] = F[2 * z * NN + 2 * y * N + 2 * x] > 0 ? 1 : 0;
+    for (const st of [1, G, GG]) for (let rep = 0; rep < 2; rep++) {
+      const T = new Float32Array(O.length), R = 3;
+      for (let i = 0; i < O.length; i++) { const k = (i / st | 0) % G; let s = 0; for (let d = -R; d <= R; d++) if (k + d >= 0 && k + d < G) s += O[i + d * st]; T[i] = s / (2 * R + 1); }
+      O = T;
+    }
+    const id = new Int32Array(N * NN).fill(-1), pos = [], ind = [], off = [0, 1, N, N + 1, NN, NN + 1, NN + N, NN + N + 1];
+    const E = []; for (let i = 0; i < 8; i++) for (const b2 of [1, 2, 4]) if (!(i & b2)) E.push([i, i | b2]);
+    for (let z = 0; z < N - 1; z++) for (let y = 0; y < N - 1; y++) for (let x = 0; x < N - 1; x++) {
+      const i = z * NN + y * N + x; let mask = 0; for (let k = 0; k < 8; k++) if (F[i + off[k]] > 0) mask |= 1 << k;
+      if (!mask || mask === 255) continue;
+      let sx = 0, sy = 0, sz = 0, n = 0;
+      for (const [p, q] of E) { const fp = F[i + off[p]], fq = F[i + off[q]]; if ((fp > 0) === (fq > 0)) continue;
+        const t = fp / (fp - fq); n++;
+        sx += (p & 1) + ((q & 1) - (p & 1)) * t; sy += (p >> 1 & 1) + ((q >> 1 & 1) - (p >> 1 & 1)) * t; sz += (p >> 2) + ((q >> 2) - (p >> 2)) * t; }
+      const px = x + sx / n, py = y + sy / n, pz = z + sz / n;
+      const X0 = Math.min(G - 2, px / 2 | 0), Y0 = Math.min(G - 2, py / 2 | 0), Z0 = Math.min(G - 2, pz / 2 | 0), fx = px / 2 - X0, fy = py / 2 - Y0, fz = pz / 2 - Z0; let ao = 0;
+      for (let k = 0; k < 8; k++) ao += O[(Z0 + (k >> 2)) * GG + (Y0 + (k >> 1 & 1)) * G + X0 + (k & 1)] * (k & 1 ? fx : 1 - fx) * (k & 2 ? fy : 1 - fy) * (k & 4 ? fz : 1 - fz);
+      id[i] = pos.length / 4; pos.push((px - mid) * unit, (py - mid) * unit, (pz - mid) * unit, ao);
+    }
+    const D = [1, N, NN];
+    for (let z = 1; z < N - 1; z++) for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
+      const i = z * NN + y * N + x, s = F[i] > 0;
+      for (let k = 0; k < 3; k++) if (s !== F[i + D[k]] > 0) {
+        const u = D[(k + 1) % 3], v = D[(k + 2) % 3], p = id[i - u - v], q = id[i - v], r = id[i], t = id[i - u];
+        if (s) ind.push(p, q, r, p, r, t); else ind.push(p, r, q, p, t, r);
+      }
+    }
+    return { pos: new Float32Array(pos), ind: new Uint32Array(ind) };
+  }
+  return { N, fit, pieces, box: X, masks: S, stages: [mesh(X, X, X), mesh(S[0], X, X), mesh(S[0], S[1], X), mesh(S[0], S[1], S[2], true)] };
+}
+const worker = new Worker(URL.createObjectURL(new Blob([carve + ';onmessage=e=>postMessage(carve(e.data.imgs,e.data.N))'])));
+const runCarve = imgs => new Promise((ok, no) => { worker.onmessage = e => ok(e.data); worker.onerror = no; worker.postMessage({ imgs, N }); });
+
+/* ---------- 2. Glyph -> image ---------- */
+const N = 136, PADG = 4, FONT = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+function glyph(ch) {
+  const K = 512, c = Object.assign(document.createElement('canvas'), { width: K, height: K }), g = c.getContext('2d', { willReadFrequently: true });
+  g.font = '900 360px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, K / 2, K / 2);
+  const d = g.getImageData(0, 0, K, K).data; let x0 = K, x1 = 0, y0 = K, y1 = 0;
+  for (let y = 0; y < K; y++) for (let x = 0; x < K; x++) if (d[(y * K + x) * 4 + 3] > 127) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); }
+  const out = new Float32Array(N * N); if (x1 <= x0) return null;
+  const T = N - 2 * PADG, Q = 4, w = x1 - x0, h = y1 - y0; let sx = T / w, sy = T / h; const m = Math.min(sx, sy) * 2.5; sx = Math.min(sx, m); sy = Math.min(sy, m);
+  const e = Object.assign(document.createElement('canvas'), { width: N * Q, height: N * Q }), k = e.getContext('2d', { willReadFrequently: true });
+  k.imageSmoothingQuality = 'high'; k.drawImage(c, x0, y0, w, h, (N - w * sx) / 2 * Q, (N - h * sy) / 2 * Q, w * sx * Q, h * sy * Q);
+  const s = k.getImageData(0, 0, N * Q, N * Q).data;
+  for (let y = 0; y < N * Q; y++) for (let x = 0; x < N * Q; x++) out[(y / Q | 0) * N + (x / Q | 0)] += s[(y * N * Q + x) * 4 + 3] / 255 / Q / Q;
+  return out;
+}
+
+/* ---------- 3. WebGL ---------- */
+const cv = document.getElementById('c'), gl = cv.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' });
+const fitEl = document.getElementById('fit'), go = document.getElementById('go'), txt = document.getElementById('txt'), views = document.getElementById('views'), vlabel = document.getElementById('vlabel');
+if (!gl) { fitEl.textContent = '這個瀏覽器不支援 WebGL 2，看不到雕塑。'; go.disabled = true; }
+else {
+const R = 1.9, WALL = 2.75, SM = 1024;
+const prog = (v, f) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const o = gl.createShader(t); gl.shaderSource(o, '#version 300 es\nprecision highp float;precision highp sampler2DShadow;\n' + s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); gl.attachShader(p, o); } gl.bindAttribLocation(p, 0, 'P'); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
+  const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); } return { p, u }; };
+const LIGHT = `
+uniform sampler2DShadow D0,D1,D2;
+const float R=${R.toFixed(2)};
+const vec3 W0=vec3(.70,.052,.030),W1=vec3(.90,.36,.040),W2=vec3(.012,.050,.170); // left wall, right wall, floor
+float tap(int k,vec3 p,float r){
+  vec3 q=k==0?vec3(p.z,p.y,-p.x):k==1?vec3(p.x,p.y,-p.z):vec3(p.x,p.z,-p.y);
+  q=q/R*.5+.5; if(any(lessThan(q.xy,vec2(0)))||any(greaterThan(q.xy,vec2(1))))return 1.; q.z=min(q.z,.9995);
+  float s=0.,w=0.; for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){vec2 o=vec2(i,j);float g=exp(-dot(o,o)*.32);vec3 t=vec3(q.xy+o*r,q.z);
+    s+=g*(k==0?texture(D0,t):k==1?texture(D1,t):texture(D2,t));w+=g;} return s/w;}
+vec3 show(vec3 c){c=c/(1.+c*.10);return pow(c,vec3(1./2.2));}`;
+const pShadow = prog(`in vec4 P;uniform mat3 M;uniform int K;out vec3 o;void main(){o=P.xyz;vec3 p=M*P.xyz;vec3 q=K==0?vec3(p.z,p.y,-p.x):K==1?vec3(p.x,p.y,-p.z):vec3(p.x,p.z,-p.y);gl_Position=vec4(q/${R.toFixed(2)},1);}`,
+  `in vec3 o;uniform vec4 clip;out vec4 c;void main(){if(dot(clip.xyz,o)+clip.w<0.)discard;c=vec4(1);}`);
+const pStone = prog(`in vec4 P;uniform mat3 M;uniform mat4 VP;out vec3 o,w;out float ao;void main(){o=P.xyz;ao=P.w;w=M*o;gl_Position=VP*vec4(w,1);}`,
+  LIGHT + `in vec3 o,w;in float ao;uniform mat3 M;uniform vec4 clip;uniform float hot;uniform sampler2D A,B,C;uniform vec3 eye;out vec4 c;
+  const float U=${((N - 2 * PADG) / (2 * N)).toFixed(6)},E=${(1.3 / N).toFixed(6)};
+  vec3 g(sampler2D s,vec2 p){vec2 u=p*U+.5;return vec3(texture(s,u+vec2(E,0)).r-texture(s,u-vec2(E,0)).r,texture(s,u+vec2(0,E)).r-texture(s,u-vec2(0,E)).r,texture(s,u).r);}
+  void main(){
+    float cd=dot(clip.xyz,o)+clip.w; if(cd<0.)discard;
+    vec3 a=g(A,o.zy),b=g(B,o.xy),d=g(C,o.xz); float m=min(a.z,min(b.z,d.z)); vec3 k=exp(-(vec3(a.z,b.z,d.z)-m)*7.);
+    vec3 n=-(k.x*vec3(0,a.y,a.x)+k.y*vec3(b.x,b.y,0)+k.z*vec3(d.x,0,d.y));
+    vec3 fn=cross(dFdx(o),dFdy(o)); n=dot(n,n)>1e-4?normalize(n):normalize(fn);
+    bool cap=!gl_FrontFacing; if(cap)n=-clip.xyz;
+    n=normalize(M*n); vec3 q=w+n*.022; float occ=cap?1.:clamp(1.25-1.15*smoothstep(.25,.95,ao),.12,1.);
+    vec3 l=max(n,0.); float e=.0011;
+    vec3 s=vec3(l.x>0.?tap(0,q,e):0.,l.z>0.?tap(1,q,e):0.,l.y>0.?tap(2,q,e):0.); if(cap)s=vec3(1);
+    vec3 L=l.x*s.x*vec3(.40,.34,.31)+l.z*s.y*vec3(.68,.62,.51)+l.y*s.z*vec3(.92,.89,.84);
+    vec3 h=max(-n,0.); L+=occ*(h.x*W0*.85+h.z*W1*.75+h.y*W2*1.6+vec3(.075,.062,.070)+.10*(W0+W1)*(1.-dot(l,vec3(.333))));
+    vec3 v=normalize(eye-w); L+=.10*pow(1.-max(dot(n,v),0.),4.)*occ;
+    vec3 col=vec3(.95,.90,.81)*L; col+=hot*vec3(1.5,.75,.28)*exp(-cd*42.);
+    c=vec4(show(col),1);}`);
+const pRoom = prog(`in vec4 P;uniform mat4 VP;out vec3 w;flat out int k;void main(){w=P.xyz;k=int(P.w);gl_Position=VP*vec4(w,1);}`,
+  LIGHT + `in vec3 w;flat in int k;uniform float solo;out vec4 c;
+  float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
+  float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+  void main(){
+    vec3 d=w+${WALL.toFixed(2)}; vec2 u=k==0?w.zy:k==1?w.xy:w.xz; vec3 W=k==0?W0:k==1?W1:W2;
+    float s=tap(k,w,.0034), pool=mix(.42,1.,exp(-dot(u,u)*.052));
+    vec3 near=exp(-d*.95); vec3 bounce=(k!=0?near.x*W0:vec3(0))+(k!=1?near.z*W1:vec3(0))+(k!=2?near.y*W2*2.:vec3(0));
+    float corner=1.; if(k!=0)corner*=1.-.34*exp(-d.x*2.6); if(k!=1)corner*=1.-.34*exp(-d.z*2.6); if(k!=2)corner*=1.-.34*exp(-d.y*2.6);
+    float gr=1.+(ns(u*9.)-.5)*.035+(ns(u*70.)-.5)*.05;
+    vec3 col=W*(.13+1.0*s*pool)*corner*gr+bounce*(.16+.2*s)*.5;
+    c=vec4(show(col),1);}`);
+const vao = (data, ind) => { const v = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); let i = null; if (ind) { i = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, i); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ind, gl.STATIC_DRAW); } gl.bindVertexArray(null); return { v, b, i, n: ind ? ind.length : data.length / 4 }; };
+const a = -WALL, z = 40, room = vao(new Float32Array([[a, a, a], [a, z, a], [a, z, z], [a, a, a], [a, z, z], [a, a, z]].map(p => [...p, 0]).concat([[a, a, a], [z, a, a], [z, z, a], [a, a, a], [z, z, a], [a, z, a]].map(p => [...p, 1]), [[a, a, a], [a, a, z], [z, a, z], [a, a, a], [z, a, z], [z, a, a]].map(p => [...p, 2])).flat()));
+const depth = [0, 1, 2].map(() => { const t = gl.createTexture(), f = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SM, SM); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0); return { t, f }; });
+const maskTex = m => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, N, N, 0, gl.RED, gl.UNSIGNED_BYTE, Uint8Array.from(m, v => Math.min(255, v * 255 + .5))); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
+
+/* ---------- 4. Motion ---------- */
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+let q = [0, 0, 0, 1], om = [0, 0, 0], dragging = false, hold = 0, stone = null, act = null, view = -1, spun = false;
+const mul = (p, r) => [p[3] * r[0] + p[0] * r[3] + p[1] * r[2] - p[2] * r[1], p[3] * r[1] - p[0] * r[2] + p[1] * r[3] + p[2] * r[0], p[3] * r[2] + p[0] * r[1] - p[1] * r[0] + p[2] * r[3], p[3] * r[3] - p[0] * r[0] - p[1] * r[1] - p[2] * r[2]];
+const turn = (v, t) => { const l = Math.hypot(...v), h = l * t / 2; if (l < 1e-7) return; const s = Math.sin(h) / l; q = mul([v[0] * s, v[1] * s, v[2] * s, Math.cos(h)], q); const n = Math.hypot(...q); q = q.map(e => e / n); };
+const mat = ([x, y, z, w]) => new Float32Array([1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w), 2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w), 2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)]);
+// Four places to stand: the room, and each light. fov narrows as we back away, so the object flattens into its glyph.
+const norm = v => { const l = Math.hypot(...v); return v.map(e => e / l); }, cross = (p, r) => [p[1] * r[2] - p[2] * r[1], p[2] * r[0] - p[0] * r[2], p[0] * r[1] - p[1] * r[0]], dot = (p, r) => p[0] * r[0] + p[1] * r[1] + p[2] * r[2];
+const spots = { '-1': { d: norm([1, .86, 1]), up: [0, 1, 0], t: [-.98, -1.02, -.98], size: 7.6, fov: 26 }, 0: { d: [1, 0, 0], up: [0, 1, 0], t: [0, 0, 0], size: 4.1, fov: 1.5 }, 1: { d: [0, 0, 1], up: [0, 1, 0], t: [0, 0, 0], size: 4.1, fov: 1.5 }, 2: { d: [0, 1, 0], up: [0, 0, -1], t: [0, 0, 0], size: 4.1, fov: 1.5 } };
+const cam = structuredClone(spots[-1]); let from = structuredClone(cam), ct = 1, right = [1, 0, 0], upv = [0, 1, 0];
+const setView = v => { view = v; from = structuredClone(cam); ct = calm.matches ? 1 : 0; hold = 0; draw3(); };
+const draw3 = () => { [...views.children].forEach((b, i) => b.setAttribute('aria-pressed', i === view)); vlabel.textContent = view < 0 ? '站到光的位置' : '從光看出去，看不見影子'; };
+const mix = (p, r, t) => p + (r - p) * t;
+function camera(dt) {
+  ct = Math.min(1, ct + dt / 2.1); const e = ct < .5 ? 4 * ct ** 3 : 1 - (2 - 2 * ct) ** 3 / 2, to = spots[view];
+  for (const k of ['d', 'up', 't']) cam[k] = cam[k].map((_, i) => mix(from[k][i], to[k][i], e));
+  cam.d = norm(cam.d); cam.size = mix(from.size, to.size, e); cam.fov = Math.exp(mix(Math.log(from.fov), Math.log(to.fov), e));
+  const W = cv.width, H = cv.height, asp = W / H, home = view < 0 ? e : 1 - e;
+  const size = cam.size * Math.max(1, mix(1.0, .92, home) / asp), dist = size / 2 / Math.tan(cam.fov * Math.PI / 360);
+  const f = cam.d.map(v => -v); right = norm(cross(f, cam.up)); upv = cross(right, f);
+  const eye = cam.t.map((v, i) => v + cam.d[i] * dist), n = Math.max(.5, dist - 12), F = dist + 60, h = 2 * dist / size, y = asp < .8 ? .10 : 0;
+  const r = right, u = upv, tx = -dot(r, eye), ty = -dot(u, eye), tz = dot(f, eye), p = (F + n) / (n - F), k = 2 * F * n / (n - F);
+  const vz = [-f[0], -f[1], -f[2], tz];
+  const row = (v, t, s, off) => [...v.map((c, i) => c * s - off * vz[i]), t * s - off * tz];
+  const X = row(r, tx, h / asp, 0), Y = row(u, ty, h, y), Z = vz.map((v, i) => v * p + (i === 3 ? k : 0)), Q = vz.map(v => -v);
+  return { VP: new Float32Array([0, 1, 2, 3].flatMap(i => [X[i], Y[i], Z[i], Q[i]])), eye, px: size / (H / devScale) };
+}
+let devScale = 1;
+const resize = () => { devScale = Math.min(2, devicePixelRatio || 1); cv.width = Math.max(1, innerWidth * devScale | 0); cv.height = Math.max(1, innerHeight * devScale | 0); };
+addEventListener('resize', resize); resize();
+
+const SWEEP = 1.7, PLANES = [c => [0, 1, 0, -c], c => [-1, 0, 0, -c], c => [0, 0, -1, -c]], ALL = [0, 0, 0, 1];
+function parts() { // which meshes are visible right now, and how they are clipped
+  if (!stone) return [];
+  if (!act) return [{ s: 3, clip: ALL, hot: 0 }];
+  const k = Math.floor(act.t / SWEEP); if (k > 2) { act = null; if (!spun && !calm.matches) { spun = true; om = [1.7, 3.4, .9]; } go.disabled = false; return parts(); }
+  if (act.t < 0) return [{ s: 0, clip: ALL, hot: 0 }];
+  let e = act.t / SWEEP - k; e = e * e * (3 - 2 * e); const c = 1.06 - 2.12 * e, P = PLANES[k](c);
+  return [{ s: k, clip: P.map(v => -v), hot: 1 }, { s: k + 1, clip: P, hot: 1 }];
+}
+const bind = (u, t, tex) => { gl.activeTexture(gl.TEXTURE0 + t); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(u, t); };
+let last = 0, frames = 0;
+function frame(now) {
+  const dt = Math.min(.04, (now - last) / 1000 || 0); last = now; step(dt); requestAnimationFrame(frame); frames++;
+}
+function step(dt) {
+  if (act) act.t += dt;
+  if (!dragging) { hold -= dt; const s = q[3] < 0 ? -1 : 1, l = Math.hypot(q[0], q[1], q[2]), ang = 2 * Math.atan2(l, Math.abs(q[3]));
+    const k = hold > 0 ? 0 : 9, c = hold > 0 ? 1.2 : 3.6;
+    for (let i = 0; i < 3; i++) om[i] += (-(l > 1e-6 ? s * q[i] / l * ang : 0) * k - om[i] * c) * dt;
+    turn(om, dt); if (ang < 4e-4 && Math.hypot(...om) < 4e-4) { q = [0, 0, 0, 1]; om = [0, 0, 0]; } }
+  const M = mat(q), ps = parts(), C = camera(dt); pxUnit = C.px;
+  gl.enable(gl.DEPTH_TEST);
+  gl.useProgram(pShadow.p); gl.uniformMatrix3fv(pShadow.u.M, false, M); gl.viewport(0, 0, SM, SM);
+  depth.forEach((d, k) => { gl.bindFramebuffer(gl.FRAMEBUFFER, d.f); gl.clear(gl.DEPTH_BUFFER_BIT); gl.uniform1i(pShadow.u.K, k); for (const p of ps) { gl.uniform4fv(pShadow.u.clip, p.clip); const m = stone.m[p.s]; gl.bindVertexArray(m.v); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); } });
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  for (const P of [pRoom, pStone]) { gl.useProgram(P.p); gl.uniformMatrix4fv(P.u.VP, false, C.VP); depth.forEach((d, i) => bind(P.u['D' + i], i, d.t));
+    if (P === pRoom) { gl.bindVertexArray(room.v); gl.drawArrays(gl.TRIANGLES, 0, room.n); continue; }
+    gl.uniformMatrix3fv(P.u.M, false, M); gl.uniform3fv(P.u.eye, C.eye);
+    for (const p of ps) { ['A', 'B', 'C'].forEach((n, i) => bind(P.u[n], 3 + i, p.s > i ? stone.t[i] : stone.box)); gl.uniform4fv(P.u.clip, p.clip); gl.uniform1f(P.u.hot, p.hot); const m = stone.m[p.s]; gl.bindVertexArray(m.v); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); } }
+}
+
+/* ---------- 5. Hands ---------- */
+let pxUnit = .01, px = 0, py = 0, pt = 0;
+const world = (dx, dy) => [0, 1, 2].map(i => upv[i] * dx + right[i] * dy);
+cv.addEventListener('pointerdown', e => { if (dragging) return; dragging = true; px = e.clientX; py = e.clientY; pt = e.timeStamp; om = [0, 0, 0]; try { cv.setPointerCapture(e.pointerId); } catch { } });
+cv.addEventListener('pointermove', e => { if (!dragging || !e.isPrimary) return; const v = world((e.clientX - px) * pxUnit * .8, (e.clientY - py) * pxUnit * .8), t = Math.max(.008, (e.timeStamp - pt) / 1000); turn(v, 1); om = om.map((o, i) => o * .5 + v[i] / t * .5); px = e.clientX; py = e.clientY; pt = e.timeStamp; });
+const drop = e => { if (!dragging) return; dragging = false; if (e.timeStamp - pt > 80) om = [0, 0, 0]; const l = Math.hypot(...om); if (l > 9) om = om.map(v => v * 9 / l); hold = .7; };
+cv.addEventListener('pointerup', drop); cv.addEventListener('pointercancel', drop);
+cv.addEventListener('keydown', e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (d) { e.preventDefault(); turn(world(d[0] * .12, d[1] * .12), 1); om = [0, 0, 0]; hold = .9; } if (e.key === 'Escape') setView(-1); });
+
+/* ---------- 6. Carve on demand ---------- */
+async function sculpt(text) {
+  let ch = Array.from(text.replace(/\s/g, '')).slice(0, 3); if (!ch.length) ch = ['平', '安', '夜']; while (ch.length < 3) ch.push(ch[ch.length - 1]);
+  go.disabled = true; fitEl.textContent = '雕刻中';
+  await Promise.race([document.fonts.load('900 100px "Noto Sans TC"', ch.join('')).catch(() => 0), new Promise(r => setTimeout(r, 5000))]);
+  const imgs = ch.map(glyph); if (imgs.includes(null)) { fitEl.textContent = '有個字畫不出來，換一個試試'; go.disabled = false; return; }
+  let r; try { r = await runCarve(imgs); } catch { fitEl.textContent = '雕刻失敗，請再試一次'; go.disabled = false; return; }
+  if (stone) { stone.m.forEach(m => { gl.deleteVertexArray(m.v); gl.deleteBuffer(m.b); gl.deleteBuffer(m.i); }); [...stone.t, stone.box].forEach(t => gl.deleteTexture(t)); }
+  stone = { m: r.stages.map(s => vao(s.pos, s.ind)), t: r.masks.map(maskTex), box: maskTex(r.box) };
+  txt.value = ch.join(''); views.innerHTML = ''; ch.forEach((c, i) => { const b = document.createElement('button'); b.id = 'view' + i; b.type = 'button'; b.textContent = c; b.setAttribute('aria-label', '站到「' + c + '」的光源'); b.onclick = () => setView(view === i ? -1 : i); views.append(b); });
+  draw3(); fitEl.textContent = '影子與字吻合 ' + r.fit.map(v => Math.floor(v * 100) + '%').join('、') + (r.pieces > 1 ? '，石頭斷成 ' + r.pieces + ' 塊' : '');
+  act = calm.matches ? null : { t: -.7 }; if (!act) go.disabled = false;
+  window.sculpture = r;
+}
+document.getElementById('f').addEventListener('submit', e => { e.preventDefault(); if (go.disabled) return; txt.blur(); setView(-1); sculpt(txt.value); });
+window.debugScene = { step, pose: v => { q = v; om = [0, 0, 0]; hold = 1e9; }, free: () => { hold = 0; }, finish: () => { act = null; go.disabled = false; }, frames: () => frames, sweep: t => { act = { t }; } };
+const hot = window.claude?.hot; hot?.snapshot?.(() => ({ t: txt.value }));
+const start = d => sculpt(d?.t || '平安夜');
+if (hot?.ready) hot.ready(start); else start(hot?.data);
+requestAnimationFrame(frame);
+}
+}
+</script>
+</body>
+</html>
