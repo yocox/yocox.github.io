@@ -104,22 +104,24 @@ function announce() { // 以指針位置查出三支齒條實際落在哪一階;
 }
 function chime() { if (R.phase !== 'rest') return; audio(); R.call = announce(); R.phase = 'wind'; R.t = 0; $('chime').disabled = true; say(`${R.call.h} 時 ${R.call.q} 刻 ${R.call.m} 分`); }
 const RACKS = [['hour', 'hour_trip_turn', 0], ['lowQuarter', 'low_quarter_trip_turn', 0], ['highQuarter', 'high_quarter_trip_turn', 1], ['minute', 'minute_trip_turn', 1]];
+const paceAt = a => 17.3 * Math.sqrt(1 + a / 540);   // 打簧軸轉速(度/秒):發條越鬆越慢,取自調速器動態模擬,12:59 約 15 秒
 function repeater(dt) {
   const c = R.call; if (R.phase === 'rest') return; const W = c.hour.W;
   if (R.phase === 'wind') { R.t += dt / 1.15; const e = R.t >= 1 ? 1 : R.t * R.t * (3 - 2 * R.t); R.arbor = W * e; if (R.t >= 1) { R.phase = 'free'; R.t = 0; R.seen = {}; } }
   else if (R.phase === 'free') { R.t += dt / .16; R.iso = -.6 + 11.1 * Math.min(1, R.t); if (R.t >= 1) R.phase = 'run'; }   // 滑桿推到底,隔離桿才放開四片撥片
-  else { const v = 15.5 * Math.min(1, .25 + (W - R.arbor) / 12), was = R.arbor; R.arbor = Math.max(0, R.arbor - v * dt); R.gov -= was - R.arbor; R.iso = R.arbor >= 16 ? 10.5 : look(kin.reset, R.arbor / 16); if (R.arbor <= 0) { R.phase = 'rest'; $('chime').disabled = false; } }
+  else { const v = paceAt(R.arbor) * Math.min(1, .35 + (W - R.arbor) / 4), was = R.arbor; R.arbor = Math.max(0, R.arbor - v * dt); R.gov -= was - R.arbor; R.iso = R.arbor >= 16 ? 10.5 : look(kin.reset, R.arbor / 16); if (R.arbor <= 0) { R.phase = 'rest'; $('chime').disabled = false; } }
 }
 function strikeParts() {
   const c = R.call, a = R.arbor, h = [0, 0], m = c ? Math.min(a, c.minute.W) : 0, q = c ? Math.min(a, c.lowQuarter.W) : 0;
   rot('strike', a); rot('slide_lever', -a / 7.5); rot('slide_travel', -.0362 * a); rot('minutes_fall', m); rot('minute_rack_turn', -.1323529 * m); rot('quarters_fall', q); rot('quarter_rack_turn', -.1323529 * q);
-  rot('governor_1', R.gov); rot('governor_2', -9 * R.gov); rot('governor_3', 64.8 * R.gov); rot('governor_spin', -453.6 * R.gov);
+  rot('governor_1', R.gov); rot('governor_2', -9 * R.gov); rot('governor_3', 64.8 * R.gov); rot('governor_spin', -518.4 * R.gov); { const u = R.phase === 'run' ? 2.9 : 0; R.fly = (R.fly ?? 0) + (u - (R.fly ?? 0)) * .15; rot('weight_swing_0', R.fly); rot('weight_swing_1', R.fly); }
   rot('isolator_turn', R.iso); rot('aon_press', c ? -1.12 * clamp((a - c.hour.W + kin.push) / kin.push, 0, 1) * .85 : 0);
   const bar = look(kin.bar, (R.iso + 1) / 11.5);
   for (const [k, j, side] of RACKS) {
     let u = -kin.fold; if (R.phase === 'run' || R.phase === 'free') { const f = k === 'hour' ? a : k === 'minute' ? m : q, T = c[k]; u = T.v[clamp(Math.round((T.W - f) / T.step), 0, T.v.length - 1)]; if (R.phase === 'run') { const n = T.blows.filter(b => f <= b).length; if (n > (R.seen[k] || 0)) strike(side); R.seen[k] = n; } }
     u = Math.min(u, bar); rot(j, u); h[side] = Math.max(h[side], u);
   }
+  const hitAt = [U.uHit.value.x, U.uHit.value.y]; for (const s of [0, 1]) if (h[s] <= 0 && R.phase === 'run' && hitAt[s] < .03) h[s] = -2.5 * (1 - hitAt[s] / .03);   // 靠衝力壓過止擋,碰到音簧就彈回
   rot('low_strike', h[0]); rot('high_strike', h[1]);
 }
 
