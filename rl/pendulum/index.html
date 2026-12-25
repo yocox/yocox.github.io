@@ -23,7 +23,7 @@ canvas{width:100%;height:320px;display:block}#stat{color:var(--ink);min-height:1
 <div class="two"><div class="card"><h2 id="who" data-en="Not trained yet">還沒開始練</h2><canvas id="stage" role="img" aria-label="小車和棍子" data-en-label="The cart and the pole"></canvas></div>
 <div class="card"><h2 data-en="Test score: seconds standing, out of 10">考試成績：10 秒裡平均立住幾秒</h2><canvas id="plot" role="img" aria-label="考試成績" data-en-label="Test score"></canvas><p style="margin:6px 0 0;font-size:14px" data-en="Click any point on the curve to bring back the AI from that moment.">點曲線上任何一點，左邊就換成那個時候的 AI。</p></div></div>
 </main>
-<script>// Two languages on one page. Order: ?lang=en in the address, the last choice, English.
+<script>// Two languages on one page. Order: ?lang=en in the address, the last choice, the browser's language, English.
 // Fixed text: <p data-en="English">中文</p> (data-en-label for aria-label). Changing text: Lang.put(el, zh, en).
 // Text drawn on a canvas: Lang.tr(zh, en), and Lang.on(redraw). Switching never touches the training.
 const Lang = (() => {
@@ -31,7 +31,7 @@ const Lang = (() => {
   const keep = v => { try { localStorage.setItem("rl-lang", v); } catch {} };
   let kept = null; try { kept = localStorage.getItem("rl-lang"); } catch {}
   const asked = code(new URLSearchParams(location.search).get("lang")); if (asked) keep(asked);
-  let now = asked || code(kept) || "en";
+  let now = asked || code(kept) || code(navigator.language) || "en";
   const tr = (zh, en) => now === "zh" ? zh : en;
   const write = (el, key, [zh, en, html]) => { const v = tr(zh, en); if (key !== "body") el.setAttribute(key, v); else if (html) el.innerHTML = v; else el.textContent = v; };
   function put(el, zh, en, key = "body", html = false) { if (!all.has(el)) all.set(el, {}); write(el, key, all.get(el)[key] = [zh, en, html]); }

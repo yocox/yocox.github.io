@@ -1,4 +1,4 @@
-// Two languages on one page. Order: ?lang=en in the address, the last choice, English.
+// Two languages on one page. Order: ?lang=en in the address, the last choice, the browser's language, English.
 // Fixed text: <p data-en="English">中文</p> (data-en-label for aria-label). Changing text: Lang.put(el, zh, en).
 // Text drawn on a canvas: Lang.tr(zh, en), and Lang.on(redraw). Switching never touches the training.
 const Lang = (() => {
@@ -6,7 +6,7 @@ const Lang = (() => {
   const keep = v => { try { localStorage.setItem("rl-lang", v); } catch {} };
   let kept = null; try { kept = localStorage.getItem("rl-lang"); } catch {}
   const asked = code(new URLSearchParams(location.search).get("lang")); if (asked) keep(asked);
-  let now = asked || code(kept) || "en";
+  let now = asked || code(kept) || code(navigator.language) || "en";
   const tr = (zh, en) => now === "zh" ? zh : en;
   const write = (el, key, [zh, en, html]) => { const v = tr(zh, en); if (key !== "body") el.setAttribute(key, v); else if (html) el.innerHTML = v; else el.textContent = v; };
   function put(el, zh, en, key = "body", html = false) { if (!all.has(el)) all.set(el, {}); write(el, key, all.get(el)[key] = [zh, en, html]); }
