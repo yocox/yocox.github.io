@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>閃蝶行星陀飛輪三問錶</title>
+<meta name="claude:search" content="An interactive 3D luxury mechanical wristwatch with an orbiting planetary tourbillon and a working minute repeater. The viewer spins the watch, drags the hands or the crown to set the time, slides the lever to hear it chime, explodes the movement and tunes the nanostructure that gives the dial its angle-dependent structural colour. Dark studio look, polished gold, diamonds, iridescent butterfly-scale dial.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&family=Noto+Sans+TC:wght@400;500&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#160c12;--ink:#f6ece6;--dim:#c3aeb0;--line:#ffffff24;--rose:#f2b79b;--panel:#1d1118e6}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow:hidden}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
+#view.grab{cursor:grabbing}#view.part{cursor:pointer}
+header{position:fixed;left:max(24px,3vw);top:22px;pointer-events:none;max-width:min(300px,calc(100% - 48px))}
+h1{font:700 clamp(30px,3.6vw,46px)/1.1 "Noto Serif TC","Songti TC",serif;margin:0}
+header p{margin:8px 0 0;color:var(--dim)}
+#note{text-wrap:pretty}
+#dock{position:fixed;left:0;right:0;bottom:0;padding:12px max(16px,3vw) 14px;display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:center;align-items:center;background:linear-gradient(#160c1200,#160c12d9 38%)}
+#dock>div{display:flex;gap:6px;align-items:center}
+button,input[type=time]{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;height:44px;padding:0 14px;cursor:pointer;white-space:nowrap}
+input[type=time]{font-size:18px;font-variant-numeric:tabular-nums;width:158px}
+button:hover{border-color:var(--rose)}
+button[aria-pressed=true]{background:var(--ink);color:#1d1118;border-color:var(--ink)}
+button.go{background:var(--rose);border-color:var(--rose);color:#2a120c;font-weight:500;padding:0 22px}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+#side{position:fixed;right:max(16px,3vw);top:22px;width:236px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:14px}
+#side label,#side .t{display:flex;justify-content:space-between;color:var(--dim);font-size:14px;margin-bottom:4px}
+#side output{color:var(--ink);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:26px;margin:0;accent-color:var(--rose);cursor:pointer}
+.seg{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.seg.s3{grid-template-columns:repeat(3,1fr)}
+.seg button{padding:0 6px;font-size:14px;height:40px}
+#tune{display:none;position:fixed;right:16px;top:22px}
+#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:var(--bg);transition:opacity .9s;font:500 20px "Noto Serif TC",serif;padding:24px}
+#load.off{opacity:0;pointer-events:none}
+@media(min-width:901px) and (max-width:1500px){#note{max-width:190px}}
+@media(max-width:900px){#tune{display:block}#side{top:74px;display:none}#side.open{display:grid}header{max-width:calc(100% - 130px)}#note{font-size:14px;max-width:300px}}
+@media(max-width:620px){#dock{gap:8px;padding-inline:12px}#dock>div{gap:5px}button{padding:0 11px}button.go{padding:0 16px}#views{flex-wrap:nowrap}#views button{padding:0 9px}input[type=time]{width:138px;font-size:16px;padding:0 8px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.176.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.176.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="可旋轉的三維機械錶。方向鍵左右調整分鐘,上下調整小時,空白鍵報時。"></canvas>
+<header><h1>閃蝶</h1><p>行星陀飛輪・三問報時</p><p id="note" aria-live="polite"></p></header>
+<button id="tune" aria-expanded="false" aria-controls="side">調校</button>
+<section id="side" aria-label="調校">
+  <div><label for="nm">鱗片奈米週期 <output id="nmv"></output></label><input id="nm" type="range" min="420" max="1500" step="10" value="820"></div>
+  <div><label for="ex">拆解機芯 <output id="exv"></output></label><input id="ex" type="range" min="0" max="100" value="0"></div>
+  <div><span class="t">錶殼材質</span><div class="seg" id="metals"></div></div>
+  <div><span class="t">走時速度</span><div class="seg s3" id="speeds"></div></div>
+  <div class="seg"><button id="lamp" aria-pressed="false">關燈夜光</button><button id="tick" aria-pressed="false">擒縱聲</button></div>
+  <div><span class="t" style="margin:0">動力儲存 <output id="pr"></output></span></div>
+</section>
+<div id="dock">
+  <div><input id="clock" type="time" aria-label="設定時間"><button id="now">現在時間</button></div>
+  <div><button id="crown" aria-pressed="false">拉出錶冠</button><button id="chime" class="go">三問報時</button></div>
+  <div id="views" role="group" aria-label="視角"></div>
+</div>
+<div id="load">正在組裝機芯</div>
+<script>addEventListener('error',e=>{const l=document.getElementById('load');if(!l.classList.contains('off'))l.textContent=location.protocol==='file:'?'瀏覽器不允許直接點開檔案載入三維程式。請在這個資料夾執行 py -m http.server,再開 http://localhost:8000':'載入失敗:'+(e.message||e.target.src||e.target.href||'未知錯誤')},true)</script>
+<script type="module" src="./watch.js"></script>
+</body>
+</html>
