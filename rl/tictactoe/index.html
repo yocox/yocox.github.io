@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>井字棋：只跟自己下，也會變強</title><link rel="stylesheet" href="../common/style.css">
+<style>
+#plot{height:330px;cursor:pointer}
+#board{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:330px;margin:8px auto}
+#board button{aspect-ratio:1;padding:0;font-size:56px;line-height:1;font-weight:600;color:var(--ink);opacity:1;position:relative;background:var(--paper)}
+#board button.O{color:var(--gold)}#board button.X{color:var(--teal)}#board button.win{background:#f3dfb8}
+#board button{display:flex;align-items:center;justify-content:center}
+#board small{line-height:1.2;font-size:15px;font-weight:400;color:var(--sub)}
+#say{color:var(--ink);font-size:16px;min-height:1.6em;text-align:center}
+</style></head><body><main>
+<h1>井字棋：只跟自己下，也會變強</h1>
+<p>第 10 集的方法。AI 只知道規則，沒有人教它什麼是好棋。它每一步先在腦中試下 30 次（這就是 Monte Carlo tree search），再從試下的結果和最後的輸贏學習。</p>
+<div class="row"><button class="go" id="go">開始訓練</button>
+<span role="group" aria-label="看什麼"><button data-m="watch">看它跟自己下</button> <button data-m="play">換你跟它下</button></span></div>
+<p class="stat" id="stat">按「開始訓練」，它會跟自己下一萬盤。沒練之前也可以先跟它下下看。</p>
+<div class="two"><div class="card"><h2 id="who"></h2>
+<div class="row" id="opts"><button id="first">你先下</button><button id="second">AI 先下</button><button id="think" aria-pressed="false">AI 下之前先試下 30 次</button></div>
+<div id="board"></div><p id="say" aria-live="polite"></p><p id="hint">空格裡的數字，是 AI 覺得那一步該下的機率，也就是它的直覺。</p></div>
+<div class="card"><h2>跟完美的對手下，輸掉幾成</h2><canvas id="plot" role="img" aria-label="輸棋比例"></canvas>
+<p><span class="key" style="background:var(--gold)"></span>只靠直覺<span class="key" style="background:var(--teal)"></span>先試下 30 次再下</p>
+<p>越低越好。跟完美的對手最多只能平手，所以 0% 就是滿分。點曲線上任何一點，左邊就換成那個時候的 AI。</p></div></div>
+</main>
+<script src="../common/common.js"></script><script src="zero.js"></script>
+<script>
+const { $, css } = Demo, Z = Zero(rng); Demo.bar();
+const pack = `(Z, net) => { const B = Z.boards(), a = new Float32Array(B.length * 10); B.forEach((x, i) => { const e = net.get(x); a.set(e.p, i * 10); a[i * 10 + 9] = e.v; }); return a; }`;
+const MAIN = `() => { onmessage = async m => {
+  const Z = Zero(rng), net = new Z.Net(), R = rng(m.data), E = rng(m.data + 1), pack = ${pack}; let ms = 0, moves = null, n = 0;
+  const tell = () => postMessage({ n, raw: Z.exam(net, 0, E, 600), deep: Z.exam(net, 30, E, 200), a: pack(Z, net), moves, ms });
+  moves = Z.selfPlay(new Z.Net(), rng(m.data + 2)); tell();
+  while (n < 10000) { const step = n < 100 ? 10 : n < 1000 ? 50 : 250, t = performance.now(); for (let i = 0; i < step; i++) moves = Z.selfPlay(net, R); ms += performance.now() - t; n += step; tell(); await new Promise(r => setTimeout(r, 160)); }
+  postMessage({ done: true }); }; }`;
+let mode = "watch", hist = [], pick = null, seed = Math.random() * 1e6 | 0, worker = null, busy = false, net = new Z.Net(), x = Z.info(Z.EMPTY), me = 0, think = false, tally = [0, 0, 0], timer = 0, step = 0, R = rng(seed + 9), at = () => 0;
+const now = () => pick ?? hist[hist.length - 1] ?? null, turn = () => x.b.replace(/\./g, "").length % 2;
+function load() { const h = now(); net = new Z.Net(); if (h) Z.boards().forEach((y, i) => net.t.set(y.b, { p: Float64Array.from(h.a.subarray(i * 10, i * 10 + 9)), v: h.a[i * 10 + 9] })); $("who").textContent = `${h && h.n ? `練了 ${h.n.toLocaleString()} 盤` : "還沒練過"}的 AI`; }
+const cells = Array.from({ length: 9 }, (_, i) => { const b = document.createElement("button"); b.onclick = () => tap(i); $("board").append(b); return b; });
+function draw() {
+  const l = Z.line(x.b), g = x.win ? null : Z.guess(x, net, 0), mine = mode === "play" && !x.win && turn() === me;
+  cells.forEach((b, i) => { const c = x.b[i]; b.className = (c === "." ? "" : c) + (l && l.includes(i) ? " win" : ""); b.innerHTML = c !== "." ? c : g ? `<small>${Math.round(g[i] * 100)}%</small>` : ""; b.disabled = !(mine && c === "."); b.setAttribute("aria-label", `第 ${(i / 3 | 0) + 1} 列第 ${i % 3 + 1} 格${c === "." ? "，空的" : `，${c}`}`); });
+}
+function watch() {                                      // the game it really played against itself at that moment
+  if (!step) { load(); watch.moves = (now() || {}).moves; } const moves = watch.moves; if (!moves) { x = Z.info(Z.EMPTY); $("say").textContent = ""; draw(); return; }
+  x = Z.info(Z.EMPTY); for (let i = 0; i < step && i < moves.length; i++) x = x.next[moves[i]];
+  $("say").textContent = x.win ? x.win === "=" ? "平手" : `${x.win} 贏了` : "自己跟自己下"; draw(); const over = step >= moves.length; step = over ? 0 : step + 1; timer = setTimeout(watch, over ? 1300 : 550);
+}
+function play(first) { clearTimeout(timer); me = first; load(); x = Z.info(Z.EMPTY); go(); }
+function go() {
+  draw(); if (x.win) { const r = x.win === "=" ? 1 : x.win === "XO"[me] ? 0 : 2; tally[r]++; $("say").textContent = `${["你贏了", "平手", "AI 贏了"][r]}。目前你 ${tally[0]} 勝 ${tally[1]} 和 ${tally[2]} 敗`; return; }
+  if (turn() === me) { $("say").textContent = `輪到你，你是 ${"XO"[me]}`; return; }
+  $("say").textContent = "AI 在想"; timer = setTimeout(() => { x = x.next[Z.choose(x, net, think ? 30 : 0, R)]; go(); }, 500);
+}
+function tap(i) { if (mode === "play" && !x.win && turn() === me && x.next[i]) { x = x.next[i]; go(); } }
+function show() { clearTimeout(timer); step = 0; load(); document.querySelectorAll("[data-m]").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === mode)); $("opts").hidden = mode !== "play"; if (mode === "play") play(me); else watch(); }
+function curve() { const h = now(); at = Demo.plot($("plot"), [{ color: css("--teal"), pts: hist.map(p => [p.n, p.deep]) }, { color: css("--gold"), pts: hist.map(p => [p.n, p.raw]) }], { y0: 0, y1: 1, ticks: [0, .25, .5, .75, 1], fmt: v => `${v * 100}%`, x1: Math.max(1000, hist.length ? hist[hist.length - 1].n : 0), unit: "盤", mark: h ? h.n : null });
+  const e = hist[hist.length - 1]; if (e) $("stat").textContent = `${busy ? "訓練中" : "練完了"}：跟自己下了 ${e.n.toLocaleString()} 盤，實際計算 ${(e.ms / 1000).toFixed(1)} 秒。只靠直覺，現在輸 ${(e.raw * 100).toFixed(1)}%`; }
+$("go").onclick = () => { if (worker) worker.terminate(); hist = []; pick = null; busy = true; seed++; tally = [0, 0, 0]; $("go").textContent = "重新訓練（換一個隨機種子）"; worker = Demo.worker([rng, Zero], MAIN);
+  worker.onmessage = e => { if (e.data.done) busy = false; else hist.push(e.data); curve(); if (hist.length === 1 && !e.data.done) { mode = "watch"; show(); } }; worker.postMessage(seed); };
+$("plot").onclick = e => { if (!hist.length) return; const n = at(e.offsetX); pick = hist.reduce((b, p) => Math.abs(p.n - n) < Math.abs(b.n - n) ? p : b); if (pick === hist[hist.length - 1]) pick = null; tally = [0, 0, 0]; show(); curve(); };
+$("first").onclick = () => play(0); $("second").onclick = () => play(1); $("think").onclick = () => { think = !think; $("think").setAttribute("aria-pressed", think); };
+document.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { mode = b.dataset.m; show(); }); addEventListener("resize", curve);
+show(); curve();
+</script></body></html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>懸崖邊的 SARSA 與 Q-learning</title><link rel="stylesheet" href="../common/style.css">
+<style>#stage{height:460px;cursor:default}#plot{height:360px;cursor:pointer}@media(max-width:500px){#stage{height:330px}#plot{height:280px}}</style></head><body><main>
+<h1>懸崖邊的 SARSA 與 Q-learning</h1>
+<p>第 5 集的題目。從左下角的 S 走到右下角的 G，每走一步扣 1 分，掉下懸崖扣 100 分，還要回到起點。兩種方法都從零開始學，而且偶爾會隨便亂走一步。</p>
+<div class="row"><button class="go" id="go">開始訓練</button>
+<span role="group" aria-label="亂走的機率"><span style="margin:0 6px">亂走的機率 ε =</span><button data-e="0">0</button> <button data-e="0.1">0.1</button> <button data-e="0.3">0.3</button></span></div>
+<p class="stat" id="stat"></p>
+<div class="two"><div class="card"><h2 id="who">還沒開始練</h2><canvas id="stage" role="img" aria-label="兩種方法在懸崖棋盤上的走法"></canvas>
+<p>箭頭是目前覺得最好的方向，顏色越深代表覺得那一格越好。</p></div>
+<div class="card"><h2>每場拿幾分（100 次訓練的平均）</h2><canvas id="plot" role="img" aria-label="每場分數"></canvas>
+<p><span class="key" style="background:var(--teal)"></span>SARSA<span class="key" style="background:var(--gold)"></span>Q-learning</p>
+<p>點曲線上任何一點，左邊就跳到那一場。</p></div></div>
+<p id="end" style="color:var(--ink);margin-top:14px"></p>
+</main>
+<script src="../common/common.js"></script><script src="cliff.js"></script>
+<script>
+const { $, css, fit, font } = Demo, C = Cliff(rng), { W, H, START, GOAL } = C, GAMES = 500, RUNS = 100, NAMES = ["SARSA", "Q-learning"];
+Demo.bar();
+const STOPS = [1, 2, 3, 4, 5, 6, 8, 10, 13, 17, 22, 30, 40, 55, 75, 100, 150, 200, 300, 400, 500];   // the games shown on the left
+let eps = 0.1, seed = Math.random() * 1e6 | 0, D = null, game = 0, pos = 0, end = false, hold = 0, last = 0;
+function train() {                                      // takes well under a second, so do it all, then show it slowly
+  seed += 1000; D = ["sarsa", "q"].map(m => {
+    const mean = new Float64Array(GAMES), falls = new Float64Array(GAMES), runs = [];
+    for (let r = 0; r < RUNS; r++) { const w = new C.Walker(m, eps, seed + r), sums = []; for (let i = 0; i < GAMES; i++) { const [s, f] = w.game(); mean[i] += s / RUNS; falls[i] += f / RUNS; } runs.push(C.best(w.Q)); }
+    return { m, mean, falls, runs };
+  });
+  let k = D[0].runs.findIndex(far); if (k < 0) k = Math.max(0, D[0].runs.findIndex(p => p));   // show the most common ending: SARSA along the top row
+  D.forEach(d => { const w = new C.Walker(d.m, eps, seed + k); d.paths = []; d.Q = []; for (let i = 0; i < GAMES; i++) { const p = []; w.game(p); d.paths.push(p); d.Q.push(w.Q.slice()); } d.best = d.runs[k]; });
+  game = 1; pos = 0; end = false; hold = 0; $("go").textContent = "重新訓練（換一個隨機種子）"; $("end").textContent = ""; curve();
+}
+function far(p) { return p && p.length === 18; }           // 17 steps = up to the top row, across, down again
+const tail = (a, n = 100) => a.slice(-n).reduce((x, y) => x + y, 0) / n;
+function finish() {
+  end = true; const n = d => d.runs.filter(p => p && p.length === 14).length, top = D[0].runs.filter(far).length;
+  $("stat").textContent = `練完了。最後 100 場平均：SARSA ${tail(D[0].mean).toFixed(0)} 分，Q-learning ${tail(D[1].mean).toFixed(0)} 分`;
+  $("end").textContent = eps ? `最後不准亂走，看學到的路線：100 次訓練裡，Q-learning 有 ${n(D[1])} 次走緊貼懸崖的 13 步最短路，SARSA 有 ${top} 次繞到最上面、走 17 步的遠路，其他次還沒學出乾淨的路線。左邊示範的是繞遠路的那種。Q-learning 的路線比較短，但訓練的時候偶爾會亂走一步，貼著懸崖就容易掉下去，所以分數反而比較低。`
+    : `不亂走的時候，兩種方法都學到緊貼懸崖的 13 步最短路（SARSA 100 次裡有 ${n(D[0])} 次）。沒有亂走，貼著懸崖也不會掉下去，差別就不見了。`;
+  curve();
+}
+function board(i, y0, w, h) {
+  const g = board.g, u = Math.min((w - 4) / W, (h - 30) / H), x0 = (w - u * W) / 2, y = y0 + 26, d = D && D[i], Q = d && d.Q[game - 1], XY = s => [x0 + (s % W + 0.5) * u, y + ((s / W | 0) + 0.5) * u], col = css(i ? "--gold" : "--teal");
+  g.font = font(15, true); g.fillStyle = col; g.fillText(NAMES[i], x0, y0 + 15); g.font = font(13); g.fillStyle = css("--sub");
+  for (let s = 0; s < W * H; s++) {
+    const [x, yy] = XY(s), cliff = s > START && s < GOAL; g.globalAlpha = 1; g.fillStyle = cliff ? css("--red") : css("--paper"); g.fillRect(x - u / 2 + 1, yy - u / 2 + 1, u - 2, u - 2);
+    if (Q && !cliff && s !== GOAL && s !== START) { const v = Q.slice(s * 4, s * 4 + 4), m = Math.max(...v); if (v.some(z => z)) {
+      g.globalAlpha = 0.55 * Math.max(0, 1 + m / 20); g.fillStyle = col; g.fillRect(x - u / 2 + 1, yy - u / 2 + 1, u - 2, u - 2); g.globalAlpha = 0.6; const a = v.indexOf(m), [dy, dx] = C.MV[a], r = u * 0.2;
+      g.strokeStyle = css("--ink"); g.lineWidth = 1.5; g.beginPath(); g.moveTo(x - dx * r, yy - dy * r); g.lineTo(x + dx * r, yy + dy * r); g.lineTo(x + dx * r * .2 - dy * r * .6, yy + dy * r * .2 - dx * r * .6); g.moveTo(x + dx * r, yy + dy * r); g.lineTo(x + dx * r * .2 + dy * r * .6, yy + dy * r * .2 + dx * r * .6); g.stroke(); } }
+    g.globalAlpha = 1; if (s === START || s === GOAL) { g.fillStyle = css("--ink"); g.font = font(u * 0.45, true); g.textAlign = "center"; g.fillText(s === START ? "S" : "G", x, yy + u * 0.16); g.textAlign = "left"; g.font = font(13); }
+  }
+  g.fillStyle = "#fff"; g.textAlign = "center"; g.font = font(Math.max(12, u * 0.36), true); g.fillText("懸　崖", ...[x0 + u * 6, y + u * 3.62]); g.textAlign = "left";
+  if (!d) return;
+  const line = (p, color, lw, al) => { g.strokeStyle = color; g.lineWidth = lw; g.globalAlpha = al; g.lineJoin = g.lineCap = "round"; g.beginPath(); p.forEach((s, j) => j ? g.lineTo(...XY(s)) : g.moveTo(...XY(s))); g.stroke(); g.globalAlpha = 1; };
+  if (end && d.best) line(d.best, col, 6, 0.75);
+  const p = d.paths[game - 1], at = Math.min(p.length - 1, Math.floor(pos)); const from = Math.max(0, at - 8); line(p.slice(from, at + 1), css("--ink"), 2, 0.5);
+  const falls = p.slice(0, at + 1).filter(s => s > START && s < GOAL).length, [x, yy] = XY(p[at]); g.fillStyle = css("--ink"); g.beginPath(); g.arc(x, yy, u * 0.24, 0, 7); g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 2; g.stroke();
+  g.fillStyle = css("--sub"); g.font = font(13); g.fillText(`走了 ${at - falls} 步${falls ? `，掉下去 ${falls} 次` : ""}${end && d.best ? `　粗線：不亂走的路線，${d.best.length - 1} 步` : ""}`, x0 + 92, y0 + 15);
+}
+function draw() { const [g, w, h] = fit($("stage")); board.g = g; board(0, 0, w, h / 2); board(1, h / 2, w, h / 2); }
+let at = () => 0;
+function curve() {
+  const n = end ? GAMES : game, sm = a => Array.from({ length: n }, (_, i) => { const z = a.slice(Math.max(0, i - 4), i + 5 > n ? n : i + 5); return [i + 1, z.reduce((x, y) => x + y, 0) / z.length]; }), low = eps > 0.2 ? -400 : -150;
+  at = Demo.plot($("plot"), D ? D.map((d, i) => ({ color: css(i ? "--gold" : "--teal"), pts: sm(d.mean) })) : [], { y0: low, y1: 0, ticks: low === -400 ? [-400, -300, -200, -100, 0] : [-150, -100, -50, 0], fmt: v => `${v}`, x1: GAMES, unit: "場", mark: D ? game : null });
+  if (D) { $("who").textContent = `第 ${game} 場`; if (!end) $("stat").textContent = `訓練中，第 ${game} 場。實際計算不到一秒，這裡放慢給你看。`; }
+}
+function next() { pos = 0; hold = 0;
+  if (end) { game = game >= GAMES ? GAMES - 19 : game + 1; curve(); return; }   // keep showing the last 20 games
+  const k = STOPS.find(s => s > game); if (k) { game = k; curve(); } else finish(); }
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (D) { const n = Math.max(...D.map(d => d.paths[game - 1].length)); if (pos < n - 1) pos += dt * Math.max(14, n / (game < 4 ? 5 : 2)); else if ((hold += dt) > 0.5) next(); draw(); }
+  requestAnimationFrame(frame);
+}
+$("go").onclick = train; $("plot").onclick = e => { if (D) { game = Math.max(1, Math.round(at(e.offsetX))); pos = 0; hold = 0; curve(); } };
+function choose(e) { eps = e; document.querySelectorAll("[data-e]").forEach(b => b.setAttribute("aria-pressed", +b.dataset.e === e)); D = null; end = false; game = 0; $("go").textContent = "開始訓練"; $("who").textContent = "還沒開始練"; $("stat").textContent = "按「開始訓練」，兩種方法會用一樣的規則各練 500 場。"; $("end").textContent = ""; draw(); curve(); }
+document.querySelectorAll("[data-e]").forEach(b => b.onclick = () => choose(+b.dataset.e)); addEventListener("resize", () => { draw(); curve(); });
+choose(0.1); requestAnimationFrame(t => { last = t; frame(t); });
+</script></body></html>
