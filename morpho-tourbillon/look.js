@@ -117,7 +117,7 @@ const lugGeo = (side, x) => { const v = (y, z) => new THREE.Vector2(side * y, z)
 const bend = (m, fn) => { const g = m.geometry = m.geometry.clone(), p = g.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { fn(v.fromBufferAttribute(p, i)); p.setXYZ(i, v.x, v.y, v.z); } p.needsUpdate = true; g.computeBoundingSphere(); g.computeBoundingBox(); };
 const dialGeo = () => { const g = new THREE.RingGeometry(4.6, 16.2, 240, 24); g.translate(0, 0, .31); return g; };
 // 小配重:一枚倒角圓片,坐在支架上方,細軸往下接行星齒輪
-const weightGeo = () => lathe([[.001, 4.12], [1.5, 4.12], [1.5, 4.12], [1.78, 3.9], [1.78, 3.9], [1.78, 3.62], [1.78, 3.62], [.3, 3.62], [.3, .9]], 96);
+const weightGeo = () => lathe([[.001, 4.44], [1.85, 4.44], [1.85, 4.44], [2.05, 4.24], [2.05, 4.24], [2.05, 3.65], [2.05, 3.65], [.3, 3.65], [.3, .9]], 96);
 // 劍形指針:中央起脊,一面亮一面暗,任何角度都讀得到
 function handGeo(len, w, tail, z, h, hub) {
   const v = [], T = (a, b, c) => v.push(...a, ...b, ...c), tip = [0, len, z], L = [-w / 2, 1.6, z], Rr = [w / 2, 1.6, z], t = [0, -tail, z], c = [0, 1.6, z + h];
@@ -142,7 +142,7 @@ export function wardrobe({ scene, root, meshes, J, M, layers, hit }) {
   for (const y of [1, -1]) for (const x of [11.4, -13.1]) add(lugGeo(y, x), shell, root, 'case');
   const inward = v => { const q = Math.hypot(v.x, v.y); if (q > 20) { const k = (q - SLIM) / q; v.x *= k; v.y *= k; } };
   for (const m of by('rose__case__slide_travel')) bend(m, inward);
-  for (const m of by('plat__back__ground')) bend(m, v => { const q = Math.hypot(v.x, v.y); if (q > 20.3) { v.x *= 20.3 / q; v.y *= 20.3 / q; } });
+  for (const m of by('plat__back__ground')) bend(m, v => { const q = Math.hypot(v.x, v.y); if (q > 20.05) { v.x *= 20.05 / q; v.y *= 20.05 / q; } });
   for (const n of ['steel__case__ground', 'strap__case__ground']) for (const m of by(n)) bend(m, v => { v.y -= Math.sign(v.y) * SLIM; });
   for (const n of ['rose__case__stem_pull', 'cabochon__case__stem_pull']) for (const m of by(n)) bend(m, v => { v.x -= SLIM; v.y *= .84; v.z *= .84; });
   for (const m of by('steel__works__stem_pull')) bend(m, v => { if (v.x > 20) v.x -= SLIM; });
