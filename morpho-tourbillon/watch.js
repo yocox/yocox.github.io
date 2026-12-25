@@ -73,12 +73,12 @@ for (const m of meshes) {
 }
 
 /* ---------- 錶的狀態 ---------- */
-const RESERVE = 53;      // 6.6 mainspring turns x 8 h, from the CAD power calculation
+const RESERVE = 63;      // 7.9 mainspring turns x 8 h, from the CAD power calculation
 const S = { sim: 0, speed: 1, beat: 0, hand: 0, reserve: RESERVE, wind: 0, crownOut: false, crownX: 0, setTurn: 0, orbit: 0 };
 const minutes = () => mod(-S.hand / 6, 720);                      // 指針位置換算成 12 小時制的分鐘
 const E0 = kin.escape.beats[0], E1 = kin.escape.beats[1], perOsc = E0.at(-1) + E1.at(-1);
 const look = (t, x) => { const i = clamp(x, 0, 1) * (t.length - 1), a = Math.floor(i), b = Math.min(a + 1, t.length - 1); return t[a] + (t[b] - t[a]) * (i - a); };
-const HZ = 3, LIFT = 24, amp = () => { const u = RESERVE - S.reserve; return u < 24 ? 323 - u * 59 / 24 : Math.max(60, 264 - (u - 24) * 3); };   // 擺幅取自動力計算(預期摩擦):滿鍊 323°、24 小時 264°、36 小時 228°
+const HZ = 3, LIFT = 24, amp = () => { const u = RESERVE - S.reserve; return u < 24 ? 285 - u * 31 / 24 : Math.max(60, 254 - (u - 24) * 1.5); };   // 擺幅取自擒縱動態模擬(預期摩擦):滿鍊 285°、24 小時 254°、36 小時 236°
 /* 由模擬秒數求擒縱狀態:擺輪弦擺,每次過中點時推動擒縱叉,擒縱輪前進一格 */
 function escapement(sim) {
   const ph = sim * HZ, n = Math.floor(ph + .25), f = ph + .25 - n;   // f=0 擺到負端,.25 向上過中點,.75 向下過中點
