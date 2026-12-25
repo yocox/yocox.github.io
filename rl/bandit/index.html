@@ -1,38 +1,38 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>十台老虎機：故意亂選，為什麼反而贏？</title><link rel="stylesheet" href="../common/style.css">
+<title data-en="Ten slot machines: why does picking at random win?">十台老虎機：故意亂選，為什麼反而贏？</title><link rel="stylesheet" href="../common/style.css">
 <style>
 #stage{height:430px}#plot{height:330px}#mine{height:330px}
 .arms{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .arms button{padding:10px 4px;line-height:1.35}.arms b{display:block;font-size:20px;min-height:1.35em}.arms small{color:var(--sub);display:block}
 </style></head><body><main>
-<h1>十台老虎機：故意亂選，為什麼反而贏？</h1>
-<p>第 1 集的題目。每一台平均給多少錢都不一樣，而且沒有人告訴你。每次只能拉一台，目標是拿到最多錢。</p>
-<div class="row" role="group" aria-label="玩法"><button data-m="race">看 greedy 和 ε-greedy 比賽</button><button data-m="me">換你來拉</button></div>
+<h1 data-en="Ten slot machines: why does picking at random win?">十台老虎機：故意亂選，為什麼反而贏？</h1>
+<p data-en="The problem from episode 1. Each machine pays a different amount on average, and nobody tells you how much. You can pull only one at a time, and the goal is to win as much as possible.">第 1 集的題目。每一台平均給多少錢都不一樣，而且沒有人告訴你。每次只能拉一台，目標是拿到最多錢。</p>
+<div class="row" role="group" aria-label="玩法" data-en-label="What to do"><button data-m="race" data-en="Watch greedy race ε-greedy">看 greedy 和 ε-greedy 比賽</button><button data-m="me" data-en="Pull them yourself">換你來拉</button></div>
 
 <section id="race">
-<p>greedy 永遠拉目前平均最高的那台。ε-greedy 也一樣，只是偶爾會隨便挑一台，ε 就是隨便挑的機率。兩邊面對的是同樣的十台。</p>
-<div class="row"><button class="go" id="go">開始</button><button id="other">看另一組老虎機</button>
+<p data-en="Greedy always pulls the machine with the best average so far. ε-greedy does the same, except that once in a while it picks a machine at random, and ε is the chance of that. Both face the same ten machines.">greedy 永遠拉目前平均最高的那台。ε-greedy 也一樣，只是偶爾會隨便挑一台，ε 就是隨便挑的機率。兩邊面對的是同樣的十台。</p>
+<div class="row"><button class="go" id="go">開始</button><button id="other" data-en="Show another group">看另一組老虎機</button>
 <span role="group" aria-label="ε"><span style="margin:0 6px">ε =</span><button data-e="0.01">0.01</button> <button data-e="0.1">0.1</button> <button data-e="0.5">0.5</button></span></div>
 <p class="stat" id="stat"></p>
-<div class="two"><div class="card"><h2 id="who"></h2><canvas id="stage" role="img" aria-label="兩種方法對每台老虎機的估計和拉的次數"></canvas>
-<p>圓點是目前算出來的平均，橫線是真正的平均（AI 看不到），★ 是真正最好的那台。下面的長條是拉了幾次。</p></div>
-<div class="card"><h2>2000 組老虎機裡，幾成正在拉最好的那台</h2><canvas id="plot" role="img" aria-label="拉到最好那台的比例"></canvas>
+<div class="two"><div class="card"><h2 id="who"></h2><canvas id="stage" role="img" aria-label="兩種方法對每台老虎機的估計和拉的次數" data-en-label="Each method's estimate and number of pulls for every machine"></canvas>
+<p data-en="A dot is the average so far, a line is the true average (the AI can&#39;t see it), and ★ marks the machine that is really the best. The bars below count the pulls.">圓點是目前算出來的平均，橫線是真正的平均（AI 看不到），★ 是真正最好的那台。下面的長條是拉了幾次。</p></div>
+<div class="card"><h2 data-en="Share of the 2000 groups pulling their best machine">2000 組老虎機裡，幾成正在拉最好的那台</h2><canvas id="plot" role="img" aria-label="拉到最好那台的比例" data-en-label="Share of groups pulling the best machine"></canvas>
 <p><span class="key" style="background:var(--sub)"></span>greedy<span class="key" style="background:var(--gold)"></span>ε-greedy</p>
-<p>左邊只是其中一組，運氣成分很大。同時跑 2000 組再平均，才看得出哪個方法比較好。</p></div></div>
+<p data-en="One group alone depends a lot on luck. Only by running 2000 groups at once and averaging can we see which method is better.">左邊只是其中一組，運氣成分很大。同時跑 2000 組再平均，才看得出哪個方法比較好。</p></div></div>
 </section>
 
 <section id="me" hidden>
-<p>你有 50 次機會。拉完以後，會告訴你每台真正的平均，還有 AI 在同樣這十台上能拿幾分。</p>
-<div class="row"><button class="go" id="again">換十台新的，重新開始</button></div>
+<p data-en="You have 50 pulls. After that, you&#39;ll see every machine&#39;s true average, and how much the AI would get on the same ten machines.">你有 50 次機會。拉完以後，會告訴你每台真正的平均，還有 AI 在同樣這十台上能拿幾分。</p>
+<div class="row"><button class="go" id="again" data-en="Start over with ten new machines">換十台新的，重新開始</button></div>
 <p class="stat" id="mystat" aria-live="polite"></p>
-<div class="two"><div class="card"><h2>按一台就是拉一次</h2><div class="arms" id="arms"></div><p id="result" style="font-size:16px;color:var(--ink)"></p></div>
-<div class="card"><h2>你目前的紀錄</h2><canvas id="mine" role="img" aria-label="你對每台老虎機的平均和拉的次數"></canvas><p>圓點是你拉到的平均，長條是拉了幾次。</p></div></div>
+<div class="two"><div class="card"><h2 data-en="Press a machine to pull it">按一台就是拉一次</h2><div class="arms" id="arms"></div><p id="result" style="font-size:16px;color:var(--ink)"></p></div>
+<div class="card"><h2 data-en="Your record so far">你目前的紀錄</h2><canvas id="mine" role="img" aria-label="你對每台老虎機的平均和拉的次數" data-en-label="Your average and number of pulls for every machine"></canvas><p data-en="A dot is the average you got, and a bar counts your pulls.">圓點是你拉到的平均，長條是拉了幾次。</p></div></div>
 </section>
 </main>
-<script src="../common/common.js"></script><script src="bandit.js"></script>
+<script src="../common/lang.js"></script><script src="../common/common.js"></script><script src="bandit.js"></script>
 <script>
-const { $, css, fit, font } = Demo, B = Bandit(rng), K = B.K, GROUPS = 2000, STEPS = 1000;
+const { $, css, fit, font } = Demo, { tr, put, some } = Lang, B = Bandit(rng), K = B.K, GROUPS = 2000, STEPS = 1000;
 Demo.bar();
 const press = (sel, key, v) => document.querySelectorAll(sel).forEach(b => b.setAttribute("aria-pressed", b.dataset[key] === String(v)));
 let mode = "race", eps = 0.1, seed = Math.random() * 1e9 | 0, P = [], C = [[], []], show = 0, running = false, clock = 0, last = 0;
@@ -55,44 +55,47 @@ function board(g, x0, y0, w, h, o) {
 }
 const cut = (a, g) => a.slice(g * K, g * K + K);
 function reset() {
-  const q = B.machines(rng(seed), GROUPS); P = [new B.Player(q, 0, seed + 1), new B.Player(q, eps, seed + 2)]; C = [[], []]; running = false; clock = 0; $("go").textContent = "開始"; draw();
+  const q = B.machines(rng(seed), GROUPS); P = [new B.Player(q, 0, seed + 1), new B.Player(q, eps, seed + 2)]; C = [[], []]; running = false; clock = 0; put($("go"), "開始", "Start"); draw();
 }
-function pull() { P.forEach((p, i) => C[i].push([p.t + 1, p.pull()[0]])); if (P[0].t >= STEPS) { running = false; $("go").textContent = "再比一次"; } }
+function pull() { P.forEach((p, i) => C[i].push([p.t + 1, p.pull()[0]])); if (P[0].t >= STEPS) { running = false; put($("go"), "再比一次", "Race again"); } }
 function draw() {
-  if (mode !== "race") return; const [g, w, h] = fit($("stage")), t = P[0].t; $("who").textContent = t ? `第 ${show + 1} 組，拉了 ${t} 次` : `第 ${show + 1} 組，還沒開始`;
+  if (mode !== "race") return; const [g, w, h] = fit($("stage")), t = P[0].t; put($("who"), t ? `第 ${show + 1} 組，拉了 ${t} 次` : `第 ${show + 1} 組，還沒開始`, `Group ${show + 1}, ${t ? some(t, "pull") : "not started yet"}`);
   P.forEach((p, i) => board(g, 4, i * h / 2 + 4, w - 22, h / 2 - 10, { name: i ? "ε-greedy" : "greedy", color: css(i ? "--gold" : "--sub"), Q: cut(p.Q, show), N: cut(p.N, show), q: cut(p.q, show), best: p.best[show], on: t && t < STEPS ? p.last[show] : -1,
-    note: t && t < STEPS ? `拉第 ${p.last[show] + 1} 台，開出 ${p.pay[show].toFixed(1)}${p.random[show] ? "（隨便挑的）" : ""}` : "" }));
+    note: t && t < STEPS ? tr(`拉第 ${p.last[show] + 1} 台，開出 ${p.pay[show].toFixed(1)}${p.random[show] ? "（隨便挑的）" : ""}`, `machine ${p.last[show] + 1} pays ${p.pay[show].toFixed(1)}${p.random[show] ? " (random pick)" : ""}`) : "" }));
   const s = (a, n) => a.length ? a.slice(-n).reduce((x, y) => x + y[1], 0) / Math.min(n, a.length) : 0, thin = a => a.map(([x], i) => { const z = a.slice(Math.max(0, i - 9), i + 1); return [x, z.reduce((u, v) => u + v[1], 0) / z.length]; });
-  Demo.plot($("plot"), [{ color: css("--sub"), pts: thin(C[0]) }, { color: css("--gold"), pts: thin(C[1]) }], { y0: 0, y1: 1, ticks: [0, .25, .5, .75, 1], fmt: v => `${v * 100}%`, x1: Math.max(50, Math.min(STEPS, Math.ceil(t / 50) * 50)), unit: "次" });
-  $("stat").textContent = t ? `拉到第 ${t} 次：greedy 有 ${(s(C[0], 20) * 100).toFixed(0)}% 的組正在拉最好的那台，ε-greedy 有 ${(s(C[1], 20) * 100).toFixed(0)}%` : "按「開始」，兩種方法就會在 2000 組老虎機上同時開始拉。";
+  Demo.plot($("plot"), [{ color: css("--sub"), pts: thin(C[0]) }, { color: css("--gold"), pts: thin(C[1]) }], { y0: 0, y1: 1, ticks: [0, .25, .5, .75, 1], fmt: v => `${v * 100}%`, x1: Math.max(50, Math.min(STEPS, Math.ceil(t / 50) * 50)), unit: tr("次", "pulls") });
+  const [a, b] = C.map(c => (s(c, 20) * 100).toFixed(0));
+  put($("stat"), t ? `拉到第 ${t} 次：greedy 有 ${a}% 的組正在拉最好的那台，ε-greedy 有 ${b}%` : "按「開始」，兩種方法就會在 2000 組老虎機上同時開始拉。", t ? `After ${some(t, "pull")}: greedy is on the best machine in ${a}% of the groups, ε-greedy in ${b}%` : "Press Start, and both methods begin pulling on 2000 groups of machines at once.");
 }
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   if (running) { clock += dt * Math.max(2.5, P[0].t * 0.3); let moved = false; while (clock >= 1 && running) { clock--; pull(); moved = true; } if (moved) draw(); }   // slow at first, then faster and faster
   requestAnimationFrame(frame);
 }
-$("go").onclick = () => { if (P[0].t >= STEPS) { seed++; reset(); } running = !running; $("go").textContent = running ? "暫停" : "繼續"; };
+$("go").onclick = () => { if (P[0].t >= STEPS) { seed++; reset(); } running = !running; put($("go"), ...(running ? ["暫停", "Pause"] : ["繼續", "Continue"])); };
 $("other").onclick = () => { show = (show + 1) % GROUPS; draw(); };
 document.querySelectorAll("[data-e]").forEach(b => b.onclick = () => { eps = +b.dataset.e; press("[data-e]", "e", eps); reset(); });
 
 // play it yourself
 const MINE = 50; let q, N, Q, sum, R;
-function deal() { seed += 7; R = rng(seed); q = B.machines(R); N = new Float64Array(K); Q = new Float64Array(K); sum = 0; $("result").textContent = "";
-  $("arms").replaceChildren(...Array.from({ length: K }, (_, k) => { const b = document.createElement("button"); b.innerHTML = `第 ${k + 1} 台<b></b><small>還沒拉過</small>`; b.onclick = () => take(k, b); return b; })); mine(); }
+function deal() { seed += 7; R = rng(seed); q = B.machines(R); N = new Float64Array(K); Q = new Float64Array(K); sum = 0; put($("result"), "", "");
+  $("arms").replaceChildren(...Array.from({ length: K }, (_, k) => { const b = document.createElement("button"); b.innerHTML = "<span></span><b></b><small></small>"; put(b.children[0], `第 ${k + 1} 台`, `#${k + 1}`); put(b.children[2], "還沒拉過", "no pulls"); b.onclick = () => take(k, b); return b; })); mine(); }
 function take(k, b) {
   const t = N.reduce((x, y) => x + y, 0); if (t >= MINE) return; const r = q[k] + B.gauss(R); N[k]++; Q[k] += (r - Q[k]) / N[k]; sum += r;
-  b.querySelector("b").textContent = (r > 0 ? "+" : "") + r.toFixed(1); b.querySelector("small").textContent = `拉了 ${N[k]} 次`; if (t + 1 === MINE) finish(); mine(k);
+  b.querySelector("b").textContent = (r > 0 ? "+" : "") + r.toFixed(1); put(b.querySelector("small"), `拉了 ${N[k]} 次`, some(N[k], "pull")); if (t + 1 === MINE) finish(); mine(k);
 }
 function finish() {
   document.querySelectorAll("#arms button").forEach(b => b.disabled = true);
   const many = new Float64Array(GROUPS * K).map((_, i) => q[i % K]), avg = e => { const p = new B.Player(many, e, seed + 5); let s = 0; for (let t = 0; t < MINE; t++) s += p.pull()[1]; return s; };
   let best = 0; q.forEach((v, k) => { if (v > q[best]) best = k; });
-  $("result").textContent = `最好的是第 ${best + 1} 台，你拉了它 ${N[best]} 次。你總共拿到 ${sum.toFixed(1)} 分。同樣這十台、一樣拉 50 次，greedy 平均拿 ${avg(0).toFixed(1)} 分，ε-greedy（ε = 0.1）平均拿 ${avg(0.1).toFixed(1)} 分。`;
+  const g = avg(0).toFixed(1), e = avg(0.1).toFixed(1), mine = sum.toFixed(1);
+  put($("result"), `最好的是第 ${best + 1} 台，你拉了它 ${N[best]} 次。你總共拿到 ${mine} 分。同樣這十台、一樣拉 50 次，greedy 平均拿 ${g} 分，ε-greedy（ε = 0.1）平均拿 ${e} 分。`,
+    `The best one was machine ${best + 1}, and you pulled it ${N[best] === 1 ? "once" : `${N[best]} times`}. You got ${mine} points in total. With 50 pulls on the same ten machines, greedy gets ${g} on average, and ε-greedy (ε = 0.1) gets ${e}.`);
 }
 function mine(on = -1) { if (mode !== "me") return; const t = N.reduce((x, y) => x + y, 0), over = t >= MINE, [g, w, h] = fit($("mine")); let best = 0; q.forEach((v, k) => { if (v > q[best]) best = k; });
-  board(g, 4, 4, w - 22, h - 8, { name: "你", color: css("--teal"), Q, N, q: over ? q : null, best, on: over ? -1 : on, note: "" }); $("mystat").textContent = over ? `拉完了，總共 ${sum.toFixed(1)} 分` : `還可以拉 ${MINE - t} 次，目前 ${sum.toFixed(1)} 分`; }
+  board(g, 4, 4, w - 22, h - 8, { name: tr("你", "You"), color: css("--teal"), Q, N, q: over ? q : null, best, on: over ? -1 : on, note: "" }); put($("mystat"), over ? `拉完了，總共 ${sum.toFixed(1)} 分` : `還可以拉 ${MINE - t} 次，目前 ${sum.toFixed(1)} 分`, over ? `All done: ${sum.toFixed(1)} points in total` : `${some(MINE - t, "pull")} left, ${sum.toFixed(1)} points so far`); }
 $("again").onclick = deal;
-document.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { mode = b.dataset.m; press("[data-m]", "m", mode); $("race").hidden = mode !== "race"; $("me").hidden = mode !== "me"; running = false; if (mode === "me") { if (!q) deal(); mine(); } else { $("go").textContent = P[0].t ? P[0].t >= STEPS ? "再比一次" : "繼續" : "開始"; draw(); } });
-addEventListener("resize", () => mode === "me" ? mine() : draw());
+document.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { mode = b.dataset.m; press("[data-m]", "m", mode); $("race").hidden = mode !== "race"; $("me").hidden = mode !== "me"; running = false; if (mode === "me") { if (!q) deal(); mine(); } else { put($("go"), ...(P[0].t ? P[0].t >= STEPS ? ["再比一次", "Race again"] : ["繼續", "Continue"] : ["開始", "Start"])); draw(); } });
+const again = () => mode === "me" ? mine() : draw(); addEventListener("resize", again); Lang.on(again);
 press("[data-m]", "m", mode); press("[data-e]", "e", eps); reset(); requestAnimationFrame(t => { last = t; frame(t); });
 </script></body></html>

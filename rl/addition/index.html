@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>用 GRPO 教小網路加法：只說對或錯</title><link rel="stylesheet" href="../common/style.css">
+<title data-en="Teach a tiny network to add with GRPO: only right or wrong">用 GRPO 教小網路加法：只說對或錯</title><link rel="stylesheet" href="../common/style.css">
 <style>
 #map{height:380px;cursor:pointer}#plot{height:330px;cursor:pointer}
 #group{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;margin-top:8px}@media(max-width:800px){#group{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -8,27 +8,27 @@
 .ans{border:2px solid var(--line);border-radius:10px;text-align:center;padding:6px 2px;background:var(--paper);line-height:1.35}
 .ans b{display:block;font-size:26px}.ans.ok{border-color:var(--green)}.ans.ok span{color:var(--green)}.ans.no span{color:var(--red)}.ans span{display:block;font-weight:600}
 </style></head><body><main>
-<h1>用 GRPO 教小網路加法：只說對或錯</h1>
-<p>第 13 集的方法。同一題問 8 次，答對給 1 分、答錯給 0 分，再跟這 8 個回答的平均比：比平均好的就多做一點，比平均差的就少做一點。從頭到尾，沒有人告訴它正確答案是多少。</p>
-<div class="row"><button class="go" id="go">開始訓練</button><button id="live">看最新的</button></div>
-<p class="stat" id="stat">按「開始訓練」，它會從亂猜開始學 0 到 9 的加法。</p>
-<div class="two"><div class="card"><h2 id="who">每一題答對的機會</h2><canvas id="map" role="img" aria-label="一百題各自的答對機會"></canvas>
-<p>一格是一題，越綠代表越常答對。點一格，下面就換成那一題。</p></div>
-<div class="card"><h2>100 題平均的答對率</h2><canvas id="plot" role="img" aria-label="答對率"></canvas>
-<p><span class="key" style="background:var(--gold)"></span>GRPO<span class="key" style="background:var(--sub)"></span>GRPO，拿掉 KL 那條繩子</p>
-<p>點曲線上任何一點，就換成那個時候的網路。</p></div></div>
-<div class="card" style="margin-top:16px"><h2 id="q"></h2><div id="group"></div><p id="why" style="font-size:16px;color:var(--ink)"></p><div class="row"><button id="ask">同一題再問 8 次</button></div></div>
-<div class="card" style="margin-top:16px"><h2>為什麼需要那條繩子？</h2><p style="font-size:16px">第 11 集講過，KL 那條繩子會拉住模型，不讓它離一開始的樣子太遠。拿掉以後，它很快就認定某個答案。如果認定的是錯的，8 個回答會全錯，大家都一樣差，就沒有東西可以比較，也就什麼都學不到。所以灰色那條線會卡住。有繩子的話，就算一時認定了錯的答案，也會慢慢被拉回來，再有機會碰對。</p>
-<p style="font-size:16px">真正的語言模型是先讀過很多文字，才開始做強化學習。這個網路小很多，從亂猜開始，學的方式也比較像把這 100 題練熟：我們試過留 20 題不給它練，那 20 題幾乎全錯。</p></div>
+<h1 data-en="Teach a tiny network to add with GRPO: only right or wrong">用 GRPO 教小網路加法：只說對或錯</h1>
+<p data-en="The method from episode 13. Ask the same question 8 times. A right answer gets 1 point, a wrong one gets 0. Then compare each answer with the average of the 8: do more of what beat the average, and less of what fell below it. Nobody ever tells it the correct answer.">第 13 集的方法。同一題問 8 次，答對給 1 分、答錯給 0 分，再跟這 8 個回答的平均比：比平均好的就多做一點，比平均差的就少做一點。從頭到尾，沒有人告訴它正確答案是多少。</p>
+<div class="row"><button class="go" id="go" data-en="Start training">開始訓練</button><button id="live" data-en="Show the newest">看最新的</button></div>
+<p class="stat" id="stat" data-en="Press Start training, and it learns to add the numbers 0 to 9, starting from random guesses.">按「開始訓練」，它會從亂猜開始學 0 到 9 的加法。</p>
+<div class="two"><div class="card"><h2 id="who" data-en="Chance of getting each question right">每一題答對的機會</h2><canvas id="map" role="img" aria-label="一百題各自的答對機會" data-en-label="Chance of a right answer for each of the 100 questions"></canvas>
+<p data-en="Each square is one question. The greener it is, the more often the answer is right. Click a square to try that question below.">一格是一題，越綠代表越常答對。點一格，下面就換成那一題。</p></div>
+<div class="card"><h2 data-en="Right answers, averaged over 100 questions">100 題平均的答對率</h2><canvas id="plot" role="img" aria-label="答對率" data-en-label="Share of right answers"></canvas>
+<p><span class="key" style="background:var(--gold)"></span>GRPO<span class="key" style="background:var(--sub)"></span><span data-en="GRPO without the KL leash">GRPO，拿掉 KL 那條繩子</span></p>
+<p data-en="Click any point on the curve to bring back the network from that moment.">點曲線上任何一點，就換成那個時候的網路。</p></div></div>
+<div class="card" style="margin-top:16px"><h2 id="q"></h2><div id="group"></div><p id="why" style="font-size:16px;color:var(--ink)"></p><div class="row"><button id="ask" data-en="Ask 8 more times">同一題再問 8 次</button></div></div>
+<div class="card" style="margin-top:16px"><h2 data-en="Why do we need the leash?">為什麼需要那條繩子？</h2><p style="font-size:16px" data-en="As episode 11 explained, the KL leash holds the model back, so it can&#39;t drift too far from how it started. Without it, the network quickly settles on one answer. If that answer is wrong, all 8 tries are wrong. They are all equally bad, so there is nothing to compare, and nothing to learn. That is why the gray line gets stuck. With the leash, even if it settles on a wrong answer for a while, it is slowly pulled back, and gets another chance to hit the right one.">第 11 集講過，KL 那條繩子會拉住模型，不讓它離一開始的樣子太遠。拿掉以後，它很快就認定某個答案。如果認定的是錯的，8 個回答會全錯，大家都一樣差，就沒有東西可以比較，也就什麼都學不到。所以灰色那條線會卡住。有繩子的話，就算一時認定了錯的答案，也會慢慢被拉回來，再有機會碰對。</p>
+<p style="font-size:16px" data-en="A real language model reads a huge amount of text before reinforcement learning begins. This network is far smaller and starts from random guesses, so it is more like drilling these 100 questions until they stick. When we kept 20 questions out of the training, it got almost all of those 20 wrong.">真正的語言模型是先讀過很多文字，才開始做強化學習。這個網路小很多，從亂猜開始，學的方式也比較像把這 100 題練熟：我們試過留 20 題不給它練，那 20 題幾乎全錯。</p></div>
 </main>
-<script src="../common/common.js"></script><script src="grpo.js"></script>
+<script src="../common/lang.js"></script><script src="../common/common.js"></script><script src="grpo.js"></script>
 <script>
-const { $, css, fit, font } = Demo, G = Grpo(rng); Demo.bar();
+const { $, css, fit, font } = Demo, { tr, put, some } = Lang, G = Grpo(rng); Demo.bar();
 const MAIN = `() => { onmessage = async m => { const G = Grpo(rng), T = new G.Trainer(m.data.seed, m.data.o); let ms = 0; const tell = () => postMessage({ n: T.rounds, up: T.score(), p: Float32Array.from(T.net.p), ms }); tell();
   while (T.rounds < T.budget) { const t = performance.now(); for (let i = 0; i < 10; i++) T.tick(); ms += performance.now() - t; tell(); await new Promise(r => setTimeout(r, 30)); } postMessage({ done: true }); }; }`;
 let H = [[], []], workers = [], pick = null, seed = Math.random() * 1e6 | 0, busy = 0, a = 7, b = 5, T = new G.Trainer(1), shown = null, at = () => 0, asked = 0;
 const now = () => pick ?? H[0][H[0].length - 1] ?? null;
-function load() { shown = now(); if (shown) T.net.p.set(shown.p); $("who").textContent = `${shown && shown.n ? `練了 ${shown.n} 輪` : "還沒練過"}，每一題答對的機會`; }
+function load() { shown = now(); if (shown) T.net.p.set(shown.p); put($("who"), `${shown && shown.n ? `練了 ${shown.n} 輪` : "還沒練過"}，每一題答對的機會`, `${shown && shown.n ? `After ${some(shown.n, "round")}` : "Before any training"}: chance of getting each question right`); }
 let cell = [0, 0, 1];
 function map() {
   const [g, w, h] = fit($("map")), u = Math.min((w - 34) / 10, (h - 30) / 10), x0 = (w - u * 10 - 24) / 2 + 24, y0 = 24; cell = [x0, y0, u]; g.textAlign = "center"; g.font = font(13); g.fillStyle = css("--sub");
@@ -39,16 +39,17 @@ function map() {
   g.textAlign = "left";
 }
 function ask() {                                        // the same marking and comparing that training uses
-  asked = performance.now(); const A = T.ask(a, b), n = A.filter(x => x.r).length; $("q").textContent = `${a} + ${b} = ？　同一題問 8 次`;
-  $("group").replaceChildren(...A.map(x => { const d = document.createElement("div"); d.className = "ans " + (x.r ? "ok" : "no"); d.innerHTML = `<b>${x.t ? x.t : ""}${x.u}</b><span>${x.r ? "✓ 對" : "✗ 錯"}</span>${x.adv ? (x.adv > 0 ? "+" : "−") + Math.abs(x.adv).toFixed(2) : "0"}`; return d; }));
-  $("why").textContent = n === 0 ? "8 個全錯，大家都一樣，沒有東西可以比較，這一次就學不到東西。" : n === 8 ? "8 個全對，不用再學了。" : `8 個裡面對了 ${n} 個，平均 ${(n / 8).toFixed(3)} 分。下面的數字是推力：正的就多做一點，負的就少做一點。`;
+  asked = performance.now(); const A = T.ask(a, b), n = A.filter(x => x.r).length; put($("q"), `${a} + ${b} = ？　同一題問 8 次`, `${a} + ${b} = ?  Asked 8 times`);
+  $("group").replaceChildren(...A.map(x => { const d = document.createElement("div"); d.className = "ans " + (x.r ? "ok" : "no"); d.innerHTML = `<b>${x.t ? x.t : ""}${x.u}</b><span></span>${x.adv ? (x.adv > 0 ? "+" : "−") + Math.abs(x.adv).toFixed(2) : "0"}`; put(d.children[1], ...(x.r ? ["✓ 對", "✓ right"] : ["✗ 錯", "✗ wrong"])); return d; }));
+  put($("why"), n === 0 ? "8 個全錯，大家都一樣，沒有東西可以比較，這一次就學不到東西。" : n === 8 ? "8 個全對，不用再學了。" : `8 個裡面對了 ${n} 個，平均 ${(n / 8).toFixed(3)} 分。下面的數字是推力：正的就多做一點，負的就少做一點。`,
+    n === 0 ? "All 8 are wrong. They are all the same, so there is nothing to compare, and nothing to learn this time." : n === 8 ? "All 8 are right. Nothing left to learn here." : `${n} of the 8 ${n === 1 ? "is" : "are"} right, so the average is ${(n / 8).toFixed(3)}. The number under each answer is the push: positive means do more of it, negative means do less.`);
 }
-function curve() { at = Demo.plot($("plot"), [{ color: css("--sub"), pts: H[1].map(p => [p.n, p.up]) }, { color: css("--gold"), pts: H[0].map(p => [p.n, p.up]) }], { y0: 0, y1: 1, ticks: [0, .25, .5, .75, 1], fmt: v => `${v * 100}%`, x1: 1000, unit: "輪", mark: shown ? shown.n : null });
-  const e = H[0][H[0].length - 1], f = H[1][H[1].length - 1]; if (e) $("stat").textContent = `${busy ? "訓練中" : "練完了"}：第 ${e.n} 輪，實際計算 ${(e.ms / 1000).toFixed(0)} 秒。答對率 ${(e.up * 100).toFixed(0)}%${f ? `，拿掉繩子的 ${(f.up * 100).toFixed(0)}%` : ""}`; }
-$("go").onclick = () => { workers.forEach(w => w.terminate()); H = [[], []]; pick = null; seed++; busy = 2; $("go").textContent = "重新訓練（換一個隨機種子）";
+function curve() { at = Demo.plot($("plot"), [{ color: css("--sub"), pts: H[1].map(p => [p.n, p.up]) }, { color: css("--gold"), pts: H[0].map(p => [p.n, p.up]) }], { y0: 0, y1: 1, ticks: [0, .25, .5, .75, 1], fmt: v => `${v * 100}%`, x1: 1000, unit: tr("輪", "rounds"), mark: shown ? shown.n : null });
+  const e = H[0][H[0].length - 1], f = H[1][H[1].length - 1]; if (e) put($("stat"), `${busy ? "訓練中" : "練完了"}：第 ${e.n} 輪，實際計算 ${(e.ms / 1000).toFixed(0)} 秒。答對率 ${(e.up * 100).toFixed(0)}%${f ? `，拿掉繩子的 ${(f.up * 100).toFixed(0)}%` : ""}`, `${busy ? "Training" : "Training done"}: round ${e.n}, ${(e.ms / 1000).toFixed(0)} s of real computing. ${(e.up * 100).toFixed(0)}% right${f ? `, ${(f.up * 100).toFixed(0)}% without the leash` : ""}`); }
+$("go").onclick = () => { workers.forEach(w => w.terminate()); H = [[], []]; pick = null; seed++; busy = 2; put($("go"), "重新訓練（換一個隨機種子）", "Train again (new random seed)");
   workers = [{}, { beta: 0 }].map((o, i) => { const w = Demo.worker([rng, Grpo], MAIN); w.onmessage = e => { if (e.data.done) busy--; else H[i].push(e.data); if (!i && !pick) { load(); map(); if (performance.now() - asked > 1500 || e.data.done) ask(); } curve(); }; w.postMessage({ seed, o }); return w; }); };
 $("live").onclick = () => { pick = null; load(); map(); ask(); curve(); }; $("ask").onclick = ask;
 $("plot").onclick = e => { if (!H[0].length) return; const n = at(e.offsetX); pick = H[0].reduce((x, p) => Math.abs(p.n - n) < Math.abs(x.n - n) ? p : x); load(); map(); ask(); curve(); };
 $("map").onclick = e => { const j = Math.floor((e.offsetX - cell[0]) / cell[2]), i = Math.floor((e.offsetY - cell[1]) / cell[2]); if (i >= 0 && i < 10 && j >= 0 && j < 10) { a = i; b = j; map(); ask(); } };
-addEventListener("resize", () => { map(); curve(); }); load(); map(); ask(); curve();
+addEventListener("resize", () => { map(); curve(); }); Lang.on(curve); load(); map(); ask(); curve();
 </script></body></html>

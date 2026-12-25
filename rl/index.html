@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>強化學習：看 AI 自己學會</title><link rel="stylesheet" href="common/style.css">
+<title data-en="Reinforcement learning: watch an AI teach itself">強化學習：看 AI 自己學會</title><link rel="stylesheet" href="common/style.css">
 <style>
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin-top:16px}
 .grid a{display:block;color:inherit;text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
@@ -8,22 +8,22 @@
 .grid svg{display:block;width:100%;height:130px;background:#f8ecd8}
 .grid div{padding:10px 14px 14px}.grid small{color:var(--gold);font-weight:600;font-size:14px}.grid h2{font-size:18px;line-height:1.4;margin:2px 0}.grid p{font-size:15px;margin:0}
 </style></head><body><main>
-<nav><a href="https://www.youtube.com/playlist?list=PLBvMFJFEznMA">看影片（YouTube 播放清單）</a></nav>
-<h1>強化學習：看 AI 自己學會</h1>
-<p>這裡是影片系列裡的題目，全部都真的在你的瀏覽器裡從零開始訓練。按「開始訓練」，看它從亂試變成高手。</p>
+<nav><a href="https://www.youtube.com/playlist?list=PLBvMFJFEznMA" data-en="Watch the videos (YouTube playlist)">看影片（YouTube 播放清單）</a></nav>
+<h1 data-en="Reinforcement learning: watch an AI teach itself">強化學習：看 AI 自己學會</h1>
+<p data-en="These are the problems from the video series. Every one of them really trains from zero, right in your browser. Press Start training, and watch the AI go from random tries to real skill.">這裡是影片系列裡的題目，全部都真的在你的瀏覽器裡從零開始訓練。按「開始訓練」，看它從亂試變成高手。</p>
 <div class="grid">
 <a href="bandit/index.html"><svg viewBox="0 0 250 130" aria-hidden="true"><g fill="#5d6875"><rect x="30" y="78" width="26" height="32"/><rect x="66" y="58" width="26" height="52"/><rect x="138" y="88" width="26" height="22"/><rect x="174" y="66" width="26" height="44"/></g><rect x="102" y="30" width="26" height="80" fill="#a8610f"/><text x="115" y="24" text-anchor="middle" font-size="16" fill="#1f2933">★</text></svg>
-<div><small>第 1 集</small><h2>十台老虎機</h2><p>greedy 和 ε-greedy 比賽，也可以換你來拉。</p></div></a>
+<div><small data-en="Episode 1">第 1 集</small><h2 data-en="Ten slot machines">十台老虎機</h2><p data-en="A race between greedy and ε-greedy. You can pull the levers yourself, too.">greedy 和 ε-greedy 比賽，也可以換你來拉。</p></div></a>
 <a href="cliff/index.html"><svg viewBox="0 0 250 130" aria-hidden="true"><rect x="55" y="84" width="140" height="28" fill="#b3261e"/><path d="M40 98V74H210V98" fill="none" stroke="#a8610f" stroke-width="5"/><path d="M40 98V28H210V98" fill="none" stroke="#1f7a8c" stroke-width="5"/><g font-size="18" font-weight="700" fill="#1f2933"><text x="26" y="118">S</text><text x="212" y="118">G</text></g></svg>
-<div><small>第 5 集</small><h2>懸崖邊的 SARSA 與 Q-learning</h2><p>一個貼著懸崖走，一個繞遠路。誰拿的分數高？</p></div></a>
+<div><small data-en="Episode 5">第 5 集</small><h2 data-en="SARSA and Q-learning at the cliff">懸崖邊的 SARSA 與 Q-learning</h2><p data-en="One walks right along the edge, the other takes the long way around. Which one scores higher?">一個貼著懸崖走，一個繞遠路。誰拿的分數高？</p></div></a>
 <a href="pendulum/index.html#balance-dqn"><svg viewBox="0 0 250 130" aria-hidden="true"><path d="M40 106H210" stroke="#e3d3b8" stroke-width="5"/><rect x="98" y="92" width="54" height="26" fill="#1f2933"/><path d="M125 104L136 26" stroke="#a8610f" stroke-width="10" stroke-linecap="round"/></svg>
-<div><small>第 7 集</small><h2>立棍子：DQN</h2><p>先學每個動作值多少分，再挑分數高的。</p></div></a>
+<div><small data-en="Episode 7">第 7 集</small><h2 data-en="Balance a pole: DQN">立棍子：DQN</h2><p data-en="Learn how much each action is worth, then pick the best one.">先學每個動作值多少分，再挑分數高的。</p></div></a>
 <a href="pendulum/index.html#balance-reinforce"><svg viewBox="0 0 250 130" aria-hidden="true"><path d="M40 106H210" stroke="#e3d3b8" stroke-width="5"/><rect x="98" y="92" width="54" height="26" fill="#1f2933"/><path d="M125 104L114 26" stroke="#1f7a8c" stroke-width="10" stroke-linecap="round"/></svg>
-<div><small>第 8 集</small><h2>立棍子：policy gradient</h2><p>同一題，這次直接學怎麼推，整個 AI 只有 4 個數字。</p></div></a>
+<div><small data-en="Episode 8">第 8 集</small><h2 data-en="Balance a pole: policy gradient">立棍子：policy gradient</h2><p data-en="The same problem, but now it learns how to push directly. The whole AI is just 4 numbers.">同一題，這次直接學怎麼推，整個 AI 只有 4 個數字。</p></div></a>
 <a href="pendulum/index.html#swingup2-ppo"><svg viewBox="0 0 250 130" aria-hidden="true"><path d="M40 106H210" stroke="#e3d3b8" stroke-width="5"/><rect x="98" y="92" width="54" height="26" fill="#1f2933"/><path d="M125 104L142 62L126 18" fill="none" stroke="#a8610f" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="142" cy="62" r="3.5" fill="#fdf4e6"/></svg>
-<div><small>第 9 集</small><h2>單擺與雙擺：PPO</h2><p>棍子從下垂開始，要自己甩上去再立住。兩根疊起來也可以。</p></div></a>
+<div><small data-en="Episode 9">第 9 集</small><h2 data-en="One pole or two: PPO">單擺與雙擺：PPO</h2><p data-en="The pole starts hanging down. The AI has to swing it up and keep it standing, even with two poles joined together.">棍子從下垂開始，要自己甩上去再立住。兩根疊起來也可以。</p></div></a>
 <a href="tictactoe/index.html"><svg viewBox="0 0 250 130" aria-hidden="true"><path d="M106 14V116M144 14V116M72 48H178M72 82H178" stroke="#5d6875" stroke-width="4"/><path d="M80 20L98 40M98 20L80 40M116 55L134 75M134 55L116 75M152 90L170 110M170 90L152 110" stroke="#1f7a8c" stroke-width="5" stroke-linecap="round"/><g fill="none" stroke="#a8610f" stroke-width="5"><circle cx="125" cy="30" r="11"/><circle cx="89" cy="100" r="11"/></g></svg>
-<div><small>第 10 集</small><h2>井字棋：只跟自己下</h2><p>看它從亂下變成幾乎不會輸，再換你跟它下一盤。</p></div></a>
+<div><small data-en="Episode 10">第 10 集</small><h2 data-en="Tic-tac-toe: playing only itself">井字棋：只跟自己下</h2><p data-en="Watch it go from random moves to almost never losing. Then play a game against it.">看它從亂下變成幾乎不會輸，再換你跟它下一盤。</p></div></a>
 <a href="addition/index.html"><svg viewBox="0 0 250 130" aria-hidden="true"><text x="125" y="58" text-anchor="middle" font-size="34" font-weight="700" fill="#1f2933">7 + 5 = ?</text><g font-size="22" font-weight="700" text-anchor="middle"><text x="65" y="102" fill="#b3261e">9 ✗</text><text x="125" y="102" fill="#2e7d4f">12 ✓</text><text x="185" y="102" fill="#b3261e">31 ✗</text></g></svg>
-<div><small>第 13 集</small><h2>用 GRPO 教小網路加法</h2><p>只說對或錯，它也學得會。</p></div></a>
-</div></main></body></html>
+<div><small data-en="Episode 13">第 13 集</small><h2 data-en="Teach a tiny network to add with GRPO">用 GRPO 教小網路加法</h2><p data-en="It only hears right or wrong, and still learns.">只說對或錯，它也學得會。</p></div></a>
+</div></main><script src="common/lang.js"></script></body></html>

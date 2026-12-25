@@ -34,7 +34,7 @@ const Demo = {
     const w = new Worker(url); URL.revokeObjectURL(url); return w;
   },
   bar() {
-    const n = document.createElement("nav"), a = document.createElement("a"); a.href = "../index.html"; a.textContent = "← 所有題目"; const v = document.createElement("a"); v.href = "https://www.youtube.com/playlist?list=PLBvMFJFEznMA"; v.textContent = "看影片"; n.append(a, "　", v);
+    const n = document.createElement("nav"), a = document.createElement("a"); a.href = "../index.html"; Lang.put(a, "← 所有題目", "← All demos"); const v = document.createElement("a"); v.href = "https://www.youtube.com/playlist?list=PLBvMFJFEznMA"; Lang.put(v, "看影片", "Watch the videos"); n.append(a, "　", v); Lang.button(n);
     document.querySelector("main").prepend(n);
   },
 };

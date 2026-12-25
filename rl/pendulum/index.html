@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>立棍子：看 AI 自己學會</title>
+<title data-en="Balance a pole: watch an AI teach itself">立棍子：看 AI 自己學會</title>
 <style>
 :root{--ink:#1f2933;--sub:#5d6875;--gold:#a8610f;--teal:#1f7a8c;--red:#b3261e;--paper:#fdf4e6;--line:#e3d3b8}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 "Segoe UI","Microsoft JhengHei",sans-serif}
@@ -13,16 +13,45 @@ button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .card{background:#fffaf1;border:1px solid var(--line);border-radius:12px;padding:12px}.card h2{font-size:17px;margin:0 0 6px}
 canvas{width:100%;height:320px;display:block}#stat{color:var(--ink);min-height:1.6em}
 </style></head><body><main>
-<nav style="margin-bottom:8px;font-size:15px"><a style="color:var(--teal)" href="../index.html">← 所有題目</a>　<a style="color:var(--teal)" href="https://www.youtube.com/playlist?list=PLBvMFJFEznMA">看影片</a></nav>
-<h1>立棍子：看 AI 自己學會</h1>
-<p>AI 只能左右推小車。它知道小車和棍子現在的位置和速度，也看得到分數，但沒有人告訴它該怎麼推。按「開始訓練」，它就在你的瀏覽器裡從零開始練。</p>
-<div class="row" id="modes" role="group" aria-label="題目"></div>
+<nav style="margin-bottom:8px;font-size:15px"><a style="color:var(--teal)" href="../index.html" data-en="← All demos">← 所有題目</a>　<a style="color:var(--teal)" href="https://www.youtube.com/playlist?list=PLBvMFJFEznMA" data-en="Watch the videos">看影片</a></nav>
+<h1 data-en="Balance a pole: watch an AI teach itself">立棍子：看 AI 自己學會</h1>
+<p data-en="The AI can only push the cart left or right. It knows where the cart and the pole are, how fast they move, and its score, but nobody tells it how to push. Press Start training, and it starts from zero, right in your browser.">AI 只能左右推小車。它知道小車和棍子現在的位置和速度，也看得到分數，但沒有人告訴它該怎麼推。按「開始訓練」，它就在你的瀏覽器裡從零開始練。</p>
+<div class="row" id="modes" role="group" aria-label="題目" data-en-label="Problems"></div>
 <p id="about"></p>
-<div class="row"><button class="go" id="go">開始訓練</button><button id="kick">推棍子一下</button><button id="live">看最新的</button><button id="rec" hidden>看事先練好的</button></div>
+<div class="row"><button class="go" id="go" data-en="Start training">開始訓練</button><button id="kick" data-en="Give the pole a push">推棍子一下</button><button id="live" data-en="Show the newest">看最新的</button><button id="rec" hidden data-en="Watch one trained in advance">看事先練好的</button></div>
 <p id="stat" aria-live="off"></p>
-<div class="two"><div class="card"><h2 id="who">還沒開始練</h2><canvas id="stage"></canvas></div>
-<div class="card"><h2>考試成績：10 秒裡平均立住幾秒</h2><canvas id="plot"></canvas><p style="margin:6px 0 0;font-size:14px">點曲線上任何一點，左邊就換成那個時候的 AI。</p></div></div>
+<div class="two"><div class="card"><h2 id="who" data-en="Not trained yet">還沒開始練</h2><canvas id="stage" role="img" aria-label="小車和棍子" data-en-label="The cart and the pole"></canvas></div>
+<div class="card"><h2 data-en="Test score: seconds standing, out of 10">考試成績：10 秒裡平均立住幾秒</h2><canvas id="plot" role="img" aria-label="考試成績" data-en-label="Test score"></canvas><p style="margin:6px 0 0;font-size:14px" data-en="Click any point on the curve to bring back the AI from that moment.">點曲線上任何一點，左邊就換成那個時候的 AI。</p></div></div>
 </main>
+<script>// Two languages on one page. Order: ?lang=en in the address, the last choice, the browser's language.
+// Fixed text: <p data-en="English">中文</p> (data-en-label for aria-label). Changing text: Lang.put(el, zh, en).
+// Text drawn on a canvas: Lang.tr(zh, en), and Lang.on(redraw). Switching never touches the training.
+const Lang = (() => {
+  const all = new Map(), again = [], code = v => /^zh/i.test(v || "") ? "zh" : /^en/i.test(v || "") ? "en" : null;
+  const keep = v => { try { localStorage.setItem("rl-lang", v); } catch {} };
+  let kept = null; try { kept = localStorage.getItem("rl-lang"); } catch {}
+  const asked = code(new URLSearchParams(location.search).get("lang")); if (asked) keep(asked);
+  let now = asked || code(kept) || code(navigator.language) || "en";
+  const tr = (zh, en) => now === "zh" ? zh : en;
+  const write = (el, key, [zh, en, html]) => { const v = tr(zh, en); if (key !== "body") el.setAttribute(key, v); else if (html) el.innerHTML = v; else el.textContent = v; };
+  function put(el, zh, en, key = "body", html = false) { if (!all.has(el)) all.set(el, {}); write(el, key, all.get(el)[key] = [zh, en, html]); }
+  function set(v) {
+    now = v; keep(v); document.documentElement.lang = tr("zh-Hant", "en");
+    try { const u = new URL(location.href); u.searchParams.set("lang", v); history.replaceState(null, "", u); } catch {}
+    for (const [el, m] of all) if (el.isConnected) for (const k in m) write(el, k, m[k]); else all.delete(el);
+    again.forEach(f => f());
+  }
+  function button(nav) {                                // shows the other language's own name
+    const b = document.createElement("button"); b.id = "lang"; b.style.cssText = "float:right;padding:3px 14px;font-size:15px"; nav.style.display = "flow-root";
+    const name = () => { b.textContent = tr("English", "中文"); b.lang = tr("en", "zh-Hant"); }; b.onclick = () => { set(tr("en", "zh")); name(); }; name(); nav.prepend(b);
+  }
+  document.documentElement.lang = tr("zh-Hant", "en");
+  document.querySelectorAll("[data-en]").forEach(e => put(e, e.innerHTML, e.dataset.en, "body", true));
+  document.querySelectorAll("[data-en-label]").forEach(e => put(e, e.getAttribute("aria-label"), e.dataset.enLabel, "aria-label"));
+  document.querySelectorAll("nav").forEach(button);
+  return { tr, put, button, on: f => again.push(f), some: (n, w) => `${n.toLocaleString()} ${w}${n === 1 ? "" : "s"}` };
+})();
+</script>
 <script id="lib">// Cart and pole: the physics and the two tasks. Plain script: works in a browser <script> and in Node (require).
 // State: x (m), v (m/s), th (rad, 0 = straight up, pi = hanging down), w (rad/s).
 (function (root) {
@@ -316,13 +345,18 @@ canvas{width:100%;height:320px;display:block}#stat{color:var(--ink);min-height:1
 </script>
 <script>
 const MODES = {
-  "swingup-ppo": { t: "從下垂甩上去（PPO）", d: "棍子一開始垂著，要先甩上去，再立住。第 9 集的方法。為了讓你看清楚，訓練有稍微放慢。" },
-  "balance-reinforce": { t: "保持不倒（policy gradient）", d: "棍子一開始立著，倒超過 12 度就結束。第 8 集的方法，整個 AI 只有 4 個數字。學得太快，所以這裡放慢給你看。" },
-  "balance-dqn": { t: "保持不倒（DQN）", d: "也是一根棍子、一開始立著，換成第 7 集的方法：先學每個動作值多少分，再挑分數高的。" },
-  "balance2-ppo": { t: "雙擺：保持不倒（PPO）", d: "兩根棍子疊在一起，一開始立著，任何一根倒超過 12 度就結束。AI 還是只能推最下面的小車。" },
-  "swingup2-ppo": { t: "雙擺：從下垂甩上去（PPO）", d: "兩根棍子都垂著，要一起甩上去再立住。這題難很多，推力也加大到兩倍。現場練要等幾分鐘，偶爾會練不成，那就再練一次。不想等，可以直接看事先練好的過程。" },
+  "swingup-ppo": { t: "從下垂甩上去（PPO）", d: "棍子一開始垂著，要先甩上去，再立住。第 9 集的方法。為了讓你看清楚，訓練有稍微放慢。",
+    te: "Swing up from hanging (PPO)", de: "The pole starts out hanging down. It has to be swung up first, and then kept standing. This is the method from episode 9. The training is slowed down a little, so you can see what happens." },
+  "balance-reinforce": { t: "保持不倒（policy gradient）", d: "棍子一開始立著，倒超過 12 度就結束。第 8 集的方法，整個 AI 只有 4 個數字。學得太快，所以這裡放慢給你看。",
+    te: "Keep it standing (policy gradient)", de: "The pole starts out standing, and the game ends once it leans more than 12 degrees. This is the method from episode 8, and the whole AI is just 4 numbers. It learns so fast that we slowed it down for you." },
+  "balance-dqn": { t: "保持不倒（DQN）", d: "也是一根棍子、一開始立著，換成第 7 集的方法：先學每個動作值多少分，再挑分數高的。",
+    te: "Keep it standing (DQN)", de: "Again one pole that starts out standing, but with the method from episode 7: first learn how much each action is worth, then pick the best one." },
+  "balance2-ppo": { t: "雙擺：保持不倒（PPO）", d: "兩根棍子疊在一起，一開始立著，任何一根倒超過 12 度就結束。AI 還是只能推最下面的小車。",
+    te: "Two poles: keep them standing (PPO)", de: "Two poles, one on top of the other, start out standing. The game ends once either one leans more than 12 degrees. The AI can still only push the cart at the bottom." },
+  "swingup2-ppo": { t: "雙擺：從下垂甩上去（PPO）", d: "兩根棍子都垂著，要一起甩上去再立住。這題難很多，推力也加大到兩倍。現場練要等幾分鐘，偶爾會練不成，那就再練一次。不想等，可以直接看事先練好的過程。",
+    te: "Two poles: swing up from hanging (PPO)", de: "Both poles hang down. They have to be swung up together, and then kept standing. This one is much harder, so the push is twice as strong. Training it live takes a few minutes, and now and then it fails; if so, just train again. If you don't want to wait, watch the one we trained in advance." },
 };
-const $ = id => document.getElementById(id), css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const { tr, put, some } = Lang, $ = id => document.getElementById(id), css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 function workerMain() {
   onmessage = async e => {
     const { mode, seed } = e.data, { algo, task, opt, rounds, chunk, wait } = Pole.presets[mode], A = new RL[algo](Pole, task, seed, opt);
@@ -341,16 +375,17 @@ function mind(h) {                                      // turn saved numbers ba
   if (h) (algo === "PPO" ? A.pi.p : algo === "DQN" ? A.net.p : A.w).set(h.p); return A;
 }
 function fresh() { shown = pick ?? hist[hist.length - 1] ?? null; brain = mind(shown); s = Pole.presets[mode].task.reset(R); k = 0; clock = 0; a = null; over = 0;
-  $("who").textContent = shown ? `練了 ${shown.n} 場的 AI` : "還沒開始練"; }
+  put($("who"), shown ? `練了 ${shown.n} 場的 AI` : "還沒開始練", shown ? `The AI after ${some(shown.n, "game")}` : "Not trained yet"); }
 let over = 0, canned = false;
 function choose(m) { mode = m; stop(); hist = []; pick = null; document.querySelectorAll("#modes button").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === m));
-  $("about").textContent = MODES[m].d; $("stat").textContent = ""; $("rec").hidden = !RECORDED[m]; canned = false; fresh(); plot(); }
-function replay() { stop(); hist = RECORDED[mode]; pick = null; canned = true; $("go").textContent = "開始訓練"; say(); fresh(); plot(); }
-function stop() { if (worker) worker.terminate(); worker = null; busy = false; $("go").textContent = hist.length ? "重新訓練（換一個隨機種子）" : "開始訓練"; }
-function train() { stop(); canned = false; hist = []; pick = null; seed++; busy = true; $("go").textContent = "重新訓練（換一個隨機種子）"; worker = new Worker(url);
+  put($("about"), MODES[m].d, MODES[m].de); put($("stat"), "", ""); $("rec").hidden = !RECORDED[m]; canned = false; fresh(); plot(); }
+function replay() { stop(); hist = RECORDED[mode]; pick = null; canned = true; put($("go"), "開始訓練", "Start training"); say(); fresh(); plot(); }
+function stop() { if (worker) worker.terminate(); worker = null; busy = false; put($("go"), ...(hist.length ? ["重新訓練（換一個隨機種子）", "Train again (new random seed)"] : ["開始訓練", "Start training"])); }
+function train() { stop(); canned = false; hist = []; pick = null; seed++; busy = true; put($("go"), "重新訓練（換一個隨機種子）", "Train again (new random seed)"); worker = new Worker(url);
   worker.onmessage = e => { const h = e.data; if (h.done) { busy = false; say(); return; } hist.push(h); say(); plot(); if (hist.length === 1) fresh(); };
   worker.postMessage({ mode, seed }); }
-function say() { const h = hist[hist.length - 1]; $("stat").textContent = `${canned ? "事先在電腦上練好的" : busy ? "訓練中" : "練完了"}：${h.n} 場，實際計算 ${(h.ms / 1000).toFixed(1)} 秒，考試 10 場有 ${Math.round(h.good * 10)} 場立到最後`; }
+function say() { const h = hist[hist.length - 1]; put($("stat"), `${canned ? "事先在電腦上練好的" : busy ? "訓練中" : "練完了"}：${h.n} 場，實際計算 ${(h.ms / 1000).toFixed(1)} 秒，考試 10 場有 ${Math.round(h.good * 10)} 場立到最後`,
+  `${canned ? "Trained in advance on a computer" : busy ? "Training" : "Training done"}: ${some(h.n, "game")}, ${(h.ms / 1000).toFixed(1)} s of real computing. In 10 test games, it was still standing at the end of ${Math.round(h.good * 10)}`); }
 function fit(c) { const r = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight; if (c.width !== w * r | 0 || c.height !== h * r | 0) { c.width = w * r; c.height = h * r; } const g = c.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); return [g, w, h]; }
 function draw() {
   const [g, w, h] = fit($("stage")), u = Math.min(w / 5.6, h / 3), cx = w / 2 + s[0] * u, cy = h * 0.55;
@@ -363,13 +398,13 @@ function draw() {
   for (let i = 2; i < s.length; i += 2) { const qx = px + L * Math.sin(s[i]), qy = py - L * Math.cos(s[i]);
     g.strokeStyle = Pole.tilt(s[i]) < Pole.UP ? css("--gold") : css("--red"); g.beginPath(); g.moveTo(px, py); g.lineTo(qx, qy); g.stroke(); px = qx; py = qy; }
   if (two) { g.fillStyle = css("--paper"); g.beginPath(); g.arc(cx + L * Math.sin(s[2]), cy - L * Math.cos(s[2]), 3.5, 0, 7); g.fill(); }
-  g.fillStyle = css("--sub"); g.font = "15px Segoe UI, Microsoft JhengHei"; g.fillText(`${clock.toFixed(1)} 秒　${over ? "結束了" : ok ? "立住了" : ""}`, 8, 20);
+  g.fillStyle = css("--sub"); g.font = "15px Segoe UI, Microsoft JhengHei"; g.fillText(tr(`${clock.toFixed(1)} 秒　${over ? "結束了" : ok ? "立住了" : ""}`, `${clock.toFixed(1)} s   ${over ? "Game over" : ok ? "Standing" : ""}`), 8, 20);
 }
 function plot() {
   const [g, w, h] = fit($("plot")), L = 34, B = 26, W = w - L - 12, H = h - B - 12, mx = Math.max(10, hist.length ? hist[hist.length - 1].n : 10), X = n => L + W * n / mx, Y = v => 12 + H * (1 - v / 10);
   g.font = "13px Segoe UI, Microsoft JhengHei"; g.fillStyle = css("--sub"); g.strokeStyle = css("--line"); g.lineWidth = 1;
   for (const v of [0, 5, 10]) { g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(L + W, Y(v)); g.stroke(); g.fillText(v, 8, Y(v) + 4); }
-  g.fillText("0 場", L, h - 6); const e = `${mx} 場`; g.fillText(e, L + W - g.measureText(e).width, h - 6);
+  g.fillText(tr("0 場", "0 games"), L, h - 6); const e = tr(`${mx} 場`, `${mx} games`); g.fillText(e, L + W - g.measureText(e).width, h - 6);
   g.strokeStyle = css("--gold"); g.lineWidth = 3; g.beginPath(); hist.forEach((p, i) => i ? g.lineTo(X(p.n), Y(p.up)) : g.moveTo(X(p.n), Y(p.up))); g.stroke();
   if (shown && hist.includes(shown)) { g.fillStyle = css("--teal"); g.beginPath(); g.arc(X(shown.n), Y(shown.up), 6, 0, 7); g.fill(); }
   plot.at = x => hist.reduce((b, p) => Math.abs(X(p.n) - x) < Math.abs(X(b.n) - x) ? p : b, hist[0]);
@@ -383,8 +418,8 @@ function frame(now) {
     s = T.step(s, typeof a === "object" ? a.f : T.forces[a]); clock += 0.02; if (T.judge(s)[1] || clock >= (busy && !pick ? 5 : 12)) over = 1; /* short games while training, so the newest AI keeps coming in */ }
   draw(); requestAnimationFrame(frame);
 }
-for (const m in MODES) { const b = document.createElement("button"); b.textContent = MODES[m].t; b.dataset.m = m; b.onclick = () => choose(m); $("modes").append(b); }
+for (const m in MODES) { const b = document.createElement("button"); put(b, MODES[m].t, MODES[m].te); b.dataset.m = m; b.onclick = () => choose(m); $("modes").append(b); }
 $("go").onclick = train; $("rec").onclick = replay; $("kick").onclick = () => { kick = (Math.random() < 0.5 ? -1 : 1) * (mode.startsWith("swingup") ? 1.2 : 0.4); }; $("live").onclick = () => { pick = null; fresh(); plot(); };
-$("plot").onclick = e => { if (hist.length) { pick = plot.at(e.offsetX); fresh(); plot(); } }; addEventListener("resize", plot);
+$("plot").onclick = e => { if (hist.length) { pick = plot.at(e.offsetX); fresh(); plot(); } }; addEventListener("resize", plot); Lang.on(plot);
 choose(MODES[location.hash.slice(1)] ? location.hash.slice(1) : "swingup-ppo"); requestAnimationFrame(t => { last = t; frame(t); });
 </script></body></html>
