@@ -5,7 +5,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { makeEnv, U, metal, hook, morpho, moonMat, gemMat, glassMat } from './materials.js';
+import { makeEnv, U, metal } from './materials.js';
+import { CASES, DIALS, fromHash, wardrobe } from './look.js';
 
 const $ = id => document.getElementById(id), RAD = Math.PI / 180, clamp = THREE.MathUtils.clamp, mod = (a, n) => ((a % n) + n) % n;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -17,11 +18,6 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(24, 1, 5, 900);
 const { cube, env } = makeEnv(renderer); U.uCube.value = cube; scene.environment = env;
-{ // 背景:深莓色的攝影棚漸層
-  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'), r = g.createRadialGradient(256, 215, 20, 256, 256, 370);
-  r.addColorStop(0, '#5a2b3c'); r.addColorStop(.45, '#351825'); r.addColorStop(1, '#130a10'); g.fillStyle = r; g.fillRect(0, 0, 512, 512);
-  scene.background = new THREE.CanvasTexture(c); scene.background.colorSpace = THREE.SRGBColorSpace;
-}
 const key = new THREE.DirectionalLight(0xfff1e2, 1.5); key.position.set(-45, 62, 95); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
 Object.assign(key.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 40, far: 210 }); key.shadow.bias = -.0004; key.shadow.normalBias = .06; key.shadow.radius = 3;
 const rim = new THREE.DirectionalLight(0xbcd2ff, .7); rim.position.set(80, 10, 40);
@@ -33,27 +29,14 @@ const composer = new EffectComposer(renderer, rt); composer.addPass(new RenderPa
 const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .12, .45, 2.4); composer.addPass(bloom); composer.addPass(new OutputPass());
 
 /* ---------- 材質 ---------- */
-const CASE = { 鉑金: [0xdfe0e2, .13], 玫瑰金: [0xf0b293, .12], 虹彩氧化: [0xb9bcc8, .16] };
 const M = {
-  brass: metal(0xe6b765, .24, 'circ'), steel: metal(0xc8ccd3, .22, 'linear'), rose: metal(0xf0b293, .13), hand: metal(0xf4b797, .09), plat: metal(0xdfe0e2, .13, 'none', { iri: 'case' }),
+  brass: metal(0xe6b765, .24, 'circ'), steel: metal(0xc8ccd3, .22, 'linear'), rose: metal(0xf0b293, .13), plat: metal(0xdfe0e2, .13, 'none', { iri: 'case' }),
   blue: metal(0x2546c8, .16, 'none', { iri: 'blue' }), gongblue: metal(0x2546c8, .14, 'none', { iri: 'blue' }), gonggold: metal(0xf0c06c, .14), silver: metal(0xd3d5d8, .28, 'linear'),
   perlage: metal(0xcfd1d5, .27, 'perlage'), geneva: metal(0xd6d7da, .24, 'geneva'), black: metal(0x555a66, .12), spring: metal(0xa9b2c2, .22),
   rubber: new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: .8 }),
   ruby: new THREE.MeshPhysicalMaterial({ color: 0xc2063f, roughness: .06, clearcoat: 1, clearcoatRoughness: .02, ior: 1.77, emissive: 0x5a0018, emissiveIntensity: .5 }),
-  cabochon: new THREE.MeshPhysicalMaterial({ color: 0x1230b4, roughness: .05, clearcoat: 1, clearcoatRoughness: .01, ior: 1.77, emissive: 0x061466, emissiveIntensity: .7 }),
-  dial: metal(0x0d1c66, .32, 'soleil', { iri: 'blue', clearcoat: .2 }), morpho: morpho(),
-  enamel: new THREE.MeshPhysicalMaterial({ color: 0x070a1f, roughness: .2, clearcoat: 1, clearcoatRoughness: .02 }),
-  opal: moonMat(false), crystal: glassMat()
+  enamel: new THREE.MeshPhysicalMaterial({ color: 0x070a1f, roughness: .2, clearcoat: 1, clearcoatRoughness: .02 })
 };
-M.strap = new THREE.MeshPhysicalMaterial({ color: 0x10183a, roughness: .5, clearcoat: .25, clearcoatRoughness: .45 });
-hook(M.strap, 'strap', `{ // 鱷魚皮方格紋
-  vec2 p=vO.xz*vec2(.33,.42);p.y+=vO.y*.30;float row=floor(p.y);p.x+=.5*mod(row,2.)+.18*sin(row*2.7);vec2 c=fract(p)-.5;vec2 e=smoothstep(.5,.30,abs(c));float h=e.x*e.y;
-  normal=normalize(normal+normalMatrix*vec3(c.x*(1.-e.x)*2.2,0.,c.y*(1.-e.y)*2.2));diffuseColor.rgb*=.35+.75*h;roughnessFactor=mix(.85,roughnessFactor,h);}`);
-const SAPPHIRE = {}, gem = (kind, color, planes) => {
-  if (kind !== 'sapphire') return gemMat(planes, { ior: [2.39, 2.42, 2.47], bounces: kind === 'brilliant' ? 6 : 4, gain: 1.35 });
-  const c = new THREE.Color(color), m = Math.max(c.r, c.g, c.b); return SAPPHIRE[color] ??= gemMat(planes, { ior: [1.76, 1.77, 1.785], tint: [c.r / m, c.g / m, c.b / m].map(v => Math.max(.02, v * .97)), absorb: 3, bounces: 5, gain: 1.75, under: [.34, .27, .25] });
-};
-
 /* ---------- 載入 ---------- */
 const load = $('load');
 const [kin, gltf] = await Promise.all([
@@ -72,12 +55,11 @@ root.traverse(o => { if (o.name.startsWith('J_')) J[o.name.slice(2)] = o; });
 const meshes = [], strap = [], onStem = m => { for (let p = m.parent; p; p = p.parent) if (p === J.crown_turn) return true; return false; }; root.traverse(o => { if (o.isMesh) meshes.push(o); });
 for (const m of meshes) {
   const d = m.userData.mat ? m.userData : m.parent.userData, k = d.mat, l = d.layer;
-  m.material = d.planes ? gem(k, d.color, d.planes) : M[k] || M.steel;
-  m.castShadow = !/crystal|bezel/.test(l) && !d.planes && k !== 'crystal' || k === 'brilliant'; m.receiveShadow = !d.planes && k !== 'crystal';
-  if (k === 'opal') { m.geometry.translate(0, 0, -4.4); m.position.z += 4.4; }
+  m.material = M[k] || M.steel;
+  m.castShadow = !/crystal|bezel/.test(l) && !d.planes && k !== 'crystal'; m.receiveShadow = !d.planes && k !== 'crystal';
   if (k === 'crystal') m.renderOrder = 5; if (k === 'strap') strap.push(m);
   if (!onStem(m)) (layers[l] ??= []).push([m, m.position.z]);
-  if (k === 'hand') hit.hands.push(m); if (onStem(m) && l === 'case') hit.crown.push(m); if (m.parent === J.slide_travel) hit.slide.push(m);
+  if (onStem(m) && l === 'case') hit.crown.push(m); if (m.parent === J.slide_travel) hit.slide.push(m);
 }
 { // 琺瑯時標圈的印刷:分鐘軌與數字
   const s = 2048, c = document.createElement('canvas'); c.width = c.height = s; const g = c.getContext('2d'), k = s / 38; g.translate(s / 2, s / 2); g.fillStyle = g.strokeStyle = '#fff';
@@ -167,7 +149,7 @@ const stem0 = J.stem_pull.position.x, clutch0 = J.clutch_slide.position.x;
 
 /* ---------- 視角 ---------- */
 const V = { yaw: -.42, pitch: -.5, dist: 135, tx: 0, ty: 0, tz: 0, ex: 0 }, G = { ...V }, vel = { x: 0, y: 0 };
-const VIEWS = { 正面: { yaw: 0, pitch: -.06, dist: 138 }, 斜側: { yaw: .62, pitch: -.2, dist: 146 }, 陀飛輪: { yaw: .25, pitch: -.34, dist: 40, follow: true }, 機芯: { yaw: Math.PI - .22, pitch: .2, dist: 118, bare: true } };
+const VIEWS = { 正面: { yaw: 0, pitch: -.06, dist: 124 }, 斜側: { yaw: .62, pitch: -.2, dist: 132 }, 陀飛輪: { yaw: .25, pitch: -.34, dist: 40, follow: true }, 機芯: { yaw: Math.PI - .22, pitch: .2, dist: 118, bare: true } };
 let follow = false, bare = false, idle = 0;
 const LIFTS = { crystal: 62, bezel: 47, hands: 40, chapter: 32, orbit: 21, gongs: 13, dial: 7, plate: 0, train: -8, works: -17, bridges: -28, back: -40, case: 0 };
 function view(n) { const v = VIEWS[n]; G.yaw = v.yaw + Math.round((V.yaw - v.yaw) / (2 * Math.PI)) * 2 * Math.PI; G.pitch = v.pitch; G.dist = v.dist; follow = !!v.follow; bare = !!v.bare; vel.x = vel.y = 0; idle = 0; for (const b of $('views').children) b.setAttribute('aria-pressed', b.textContent === n); }
@@ -222,7 +204,9 @@ $('now').onclick = () => { const d = new Date(); goTo((d.getHours() % 12) * 60 +
 $('crown').onclick = () => pull(!S.crownOut); $('chime').onclick = chime;
 const group = (id, names, on, first) => { for (const n of names) { const b = document.createElement('button'); b.textContent = n; b.setAttribute('aria-pressed', n === first); b.onclick = () => { for (const c of $(id).children) c.setAttribute('aria-pressed', c === b); on(n); }; $(id).append(b); } };
 group('views', Object.keys(VIEWS), view, '斜側');
-group('metals', Object.keys(CASE), n => { M.plat.color.set(CASE[n][0]); M.plat.roughness = CASE[n][1]; U.uCaseIri.value = n === '虹彩氧化' ? 1 : 0; }, '鉑金');
+const looks = wardrobe({ scene, root, meshes, J, M, layers, hit }), pick2 = () => { const [c, d] = fromHash(); looks.shell(c); looks.dial(d); return [c, d]; }, [c0, d0] = pick2();
+group('cases', Object.keys(CASES), looks.shell, c0); group('dials', Object.keys(DIALS), looks.dial, d0);
+addEventListener('hashchange', () => { const now = pick2(); ['cases', 'dials'].forEach((g, i) => { for (const b of $(g).children) b.setAttribute('aria-pressed', b.textContent === now[i]); }); });
 const SPEED = { '1/20': .05, 實速: 1, '60 倍': 60 }; group('speeds', Object.keys(SPEED), n => { S.speed = SPEED[n]; }, '實速');
 $('nm').oninput = e => { U.uPitch.value = +e.target.value; $('nmv').textContent = e.target.value + ' nm'; }; $('nm').oninput({ target: $('nm') });
 $('ex').oninput = e => { $('exv').textContent = e.target.value + '%'; }; $('ex').oninput({ target: $('ex') });
@@ -245,4 +229,4 @@ function step(dt) {
 let t0 = performance.now(), frames = 0;
 function frame(t) { const dt = Math.min(.05, (t - t0) / 1000); t0 = t; step(dt); composer.render(); if (++frames === 3) load.classList.add('off'); requestAnimationFrame(frame); }
 view('斜側'); Object.assign(V, { yaw: 1.3, pitch: -.1, dist: 190 }); requestAnimationFrame(frame);
-window.morphoWatch = { S, R, V, G, U, M, J, view, chime, goTo, step, pull, shot() { composer.render(); return canvas.toDataURL('image/png'); } };
+window.morphoWatch = { S, R, V, G, U, M, J, view, chime, goTo, step, pull, looks, shot() { composer.render(); return canvas.toDataURL('image/png'); } };
