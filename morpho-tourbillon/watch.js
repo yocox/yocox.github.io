@@ -151,7 +151,7 @@ const stem0 = J.stem_pull.position.x, clutch0 = J.clutch_slide.position.x;
 
 /* ---------- 視角 ---------- */
 const V = { yaw: -.42, pitch: -.5, dist: 135, tx: 0, ty: 0, tz: 0, ex: 0 }, G = { ...V }, vel = { x: 0, y: 0 };
-const VIEWS = { 正面: { yaw: 0, pitch: -.06, dist: 124 }, 斜側: { yaw: .62, pitch: -.2, dist: 132 }, 陀飛輪: { yaw: .25, pitch: -.34, dist: 40, follow: true }, 機芯: { yaw: Math.PI - .22, pitch: .2, dist: 118, bare: true } };
+const VIEWS = { 正面: { yaw: 0, pitch: -.06, dist: 124 }, 斜側: { yaw: -.62, pitch: -.2, dist: 132 }, 陀飛輪: { yaw: .25, pitch: -.34, dist: 40, follow: true }, 機芯: { yaw: Math.PI - .22, pitch: .2, dist: 118, bare: true } };
 let follow = false, bare = false, idle = 0;
 const LIFTS = { crystal: 62, bezel: 47, hands: 40, chapter: 32, orbit: 21, gongs: 13, dial: 7, plate: 0, train: -8, works: -17, bridges: -28, back: -40, case: 0 };
 function view(n) { const v = VIEWS[n]; G.yaw = v.yaw + Math.round((V.yaw - v.yaw) / (2 * Math.PI)) * 2 * Math.PI; G.pitch = v.pitch; G.dist = v.dist; follow = !!v.follow; bare = !!v.bare; vel.x = vel.y = 0; idle = 0; for (const b of $('views').children) b.setAttribute('aria-pressed', b.textContent === n); }
@@ -230,5 +230,5 @@ function step(dt) {
 }
 let t0 = performance.now(), frames = 0;
 function frame(t) { const dt = Math.min(.05, (t - t0) / 1000); t0 = t; step(dt); composer.render(); if (++frames === 3) load.classList.add('off'); requestAnimationFrame(frame); }
-view('斜側'); Object.assign(V, { yaw: 1.3, pitch: -.1, dist: 190 }); requestAnimationFrame(frame);
+view('斜側'); Object.assign(V, { yaw: -1.3, pitch: -.1, dist: 190 }); requestAnimationFrame(frame);
 window.morphoWatch = { S, R, V, G, U, M, J, view, chime, goTo, step, pull, looks, shot() { composer.render(); return canvas.toDataURL('image/png'); } };
