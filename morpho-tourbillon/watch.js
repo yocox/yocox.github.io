@@ -70,7 +70,7 @@ for (const m of meshes) {
   const t = new THREE.CanvasTexture(c); t.anisotropy = 8;
   const m = new THREE.MeshPhysicalMaterial({ color: 0xf3b999, metalness: 1, roughness: .2, alphaMap: t, transparent: true, depthWrite: false, emissive: 0x4fe0ff, emissiveIntensity: 0, polygonOffset: true, polygonOffsetFactor: -2 });
   M.print = m; const ring = new THREE.Mesh(new THREE.RingGeometry(15.6, 18.4, 160), m); { const p = ring.geometry.attributes.position, uv = ring.geometry.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 38 + .5, p.getY(i) / 38 + .5); }
-  ring.position.z = 3.705; root.add(ring); (layers.chapter ??= []).push([ring, 3.705]);
+  ring.position.z = 4.47; root.add(ring); (layers.chapter ??= []).push([ring, 4.47]);
 }
 
 /* ---------- 錶的狀態 ---------- */
@@ -161,7 +161,7 @@ function place(dt) {
   const k = 1 - Math.exp(-dt * 9), s = 1 - Math.exp(-dt * 4.5); V.yaw += (G.yaw - V.yaw) * k; V.pitch += (G.pitch - V.pitch) * k; V.dist += (G.dist - V.dist) * s;
   const sway = calm || drag ? 0 : Math.min(1, idle / 4) * .07, w = performance.now() / 1000;
   watch.rotation.set(-V.pitch * -1 + Math.sin(w * .5) * sway * .6, V.yaw + Math.sin(w * .37) * sway, 0, 'XYZ');
-  const p = new THREE.Vector3(0, 0, 0); if (follow) { const a = S.orbit * RAD; p.set(8.4 * Math.cos(a), 8.4 * Math.sin(a), 4.8 + LIFTS.orbit * V.ex); } else p.z = 11 * V.ex; p.applyEuler(watch.rotation);
+  const p = new THREE.Vector3(0, 0, 0); if (follow) { const a = S.orbit * RAD; p.set(8.4 * Math.cos(a), 8.4 * Math.sin(a), 3.2 + LIFTS.orbit * V.ex); } else p.z = 11 * V.ex; p.applyEuler(watch.rotation);
   V.tx += (p.x - V.tx) * s; V.ty += (p.y - V.ty) * s; V.tz += (p.z - V.tz) * s;
   const wide = innerWidth > 900 ? 1 : 0, fit = Math.max(1, 1.02 / camera.aspect), z = V.dist * fit * (1 + (follow ? .1 : .62) * V.ex); camera.position.set(V.tx, V.ty - (follow ? 0 : 1.5) * fit, V.tz + z); camera.setViewOffset(innerWidth, innerHeight, wide * 96, innerWidth < 620 ? 50 : 28, innerWidth, innerHeight);
   for (const m of strap) m.visible = !bare && V.ex < .03; V.ex += ($('ex').value / 100 - V.ex) * s; for (const l in layers) for (const [m, z0] of layers[l]) m.position.z = z0 + (LIFTS[l] || 0) * V.ex;

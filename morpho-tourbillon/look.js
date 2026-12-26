@@ -104,27 +104,7 @@ function wingMap() {
 
 /* ---------- 零件 ---------- */
 const lathe = (pts, seg = 256) => { const g = new THREE.LatheGeometry([...pts].reverse().map(p => new THREE.Vector2(...p)), seg); g.rotateX(Math.PI / 2); return g; };
-const crisp = p => lathe(p.flatMap(q => [q, q]));                                             // 每個轉角都是俐落的稜線
-/* 細殼:機芯最外緣半徑 18.43,錶殼內孔 18.5。原本為了鑲寶石做到半徑 23.1,現在收到 20.9(直徑 46.2 → 41.8 mm) */
-const SLIM = 2.2;
-const lipGeo = () => crisp([[18.85, 4.4], [18.85, 5.5], [18.98, 5.64], [19.5, 5.64], [20.3, 4.84], [20.3, 4.4]]);
-const flankGeo = () => { const p = []; for (let i = 0; i <= 16; i++) { const z = -5.1 + 8.3 * i / 16; p.push([20.9 - .16 * ((z + .95) / 4.15) ** 2, z]); }          // 微鼓的霧面側邊
-  return lathe([[20.05, -6.5], [20.05, -6.5], ...[p[0], p[0]], ...p.slice(1, -1), p.at(-1), p.at(-1), [20.3, 4.0], [20.3, 4.0], [20.3, 4.4]].reverse()); };
-const boreGeo = () => crisp([[20.3, 4.4], [18.9, 4.4], [18.9, 3.9], [18.5, 3.9], [18.5, 3.4], [17.75, 3.4], [17.75, 0], [18.5, 0], [18.5, -6.5], [20.05, -6.5]].reverse());
-const lugGeo = (side, x) => { const v = (y, z) => new THREE.Vector2(side * y, z), q = new THREE.Shape(); q.moveTo(side * 17.6, 2.3); q.splineThru([v(20.9, 1.2), v(23.8, -2.1), v(25, -6.3)]); q.lineTo(side * 23.2, -6.8); q.splineThru([v(20.6, -5.6), v(17.6, -5.3)]); q.closePath();
-  const g = new THREE.ExtrudeGeometry(q, { depth: 1.7, bevelEnabled: true, bevelThickness: .35, bevelSize: .35, bevelOffset: -.35, bevelSegments: 1, curveSegments: 28 }), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getZ(i) + x, p.getX(i), p.getY(i)); return toCreasedNormals(g, .45); };
-// 外圍零件跟著往內移;fn 直接改頂點
-const bend = (m, fn) => { const g = m.geometry = m.geometry.clone(), p = g.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { fn(v.fromBufferAttribute(p, i)); p.setXYZ(i, v.x, v.y, v.z); } p.needsUpdate = true; g.computeBoundingSphere(); g.computeBoundingBox(); };
-const dialGeo = () => { const g = new THREE.RingGeometry(4.6, 16.2, 240, 24); g.translate(0, 0, .31); return g; };
-// 小配重:一枚倒角圓片,坐在支架上方,細軸往下接行星齒輪
-const weightGeo = () => lathe([[.001, 4.44], [1.85, 4.44], [1.85, 4.44], [2.05, 4.24], [2.05, 4.24], [2.05, 3.65], [2.05, 3.65], [.3, 3.65], [.3, .9]], 96);
-// 劍形指針:中央起脊,一面亮一面暗,任何角度都讀得到
-function handGeo(len, w, tail, z, h, hub) {
-  const v = [], T = (a, b, c) => v.push(...a, ...b, ...c), tip = [0, len, z], L = [-w / 2, 1.6, z], Rr = [w / 2, 1.6, z], t = [0, -tail, z], c = [0, 1.6, z + h];
-  T(tip, L, c); T(L, t, c); T(t, Rr, c); T(Rr, tip, c); T(tip, Rr, L); T(t, L, Rr);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals();
-  const k = lathe([[.001, z + h + .06], [hub - .14, z + h + .06], [hub - .14, z + h + .06], [hub, z + h - .06], [hub, z + h - .06], [hub, z - .02]], 64).toNonIndexed(); return [g, k];
-}
+const dialGeo = () => { const g = new THREE.RingGeometry(4.6, 16.2, 240, 24); g.translate(0, 0, .21); return g; };
 const leather = color => { const m = new THREE.MeshPhysicalMaterial({ color, roughness: .72, envMapIntensity: .45, specularIntensity: .5 }); hook(m, 'leather', `{float n=vn(vO.xz*3.2+vO.y*2.1,1e4)-.5,k=vn(vO.xz*7.+vO.y*5.,1e4)-.5;normal=normalize(normal+normalMatrix*vec3(n,0.,k)*.10);diffuseColor.rgb*=.9+.25*n;}`); return m; };
 
 export const CASES = { 白金: ['white', 0xd2d5da, .14], 玫瑰金: ['rose', 0xe3a88d, .13], 虹彩: ['iris', 0xb9bcc8, .16], 紫金: ['purple', 0x85607f, .16] };
@@ -134,24 +114,16 @@ export const fromHash = () => { const [c, d] = location.hash.slice(1).split('-')
 
 export function wardrobe({ scene, root, meshes, J, M, layers, hit }) {
   const by = n => meshes.filter(m => m.name === n), put = (n, mat) => { for (const m of by(n)) m.material = mat; };
-  // 舊外觀的零件:寶石圈、蝶翼、鑽石、蛋白石月亮、玫瑰金指針
-  for (const m of meshes) if (/^(sapphire|brilliant|opal|morpho|hand|dial)$/.test(m.userData.mat) || /^(rose__bezel__ground|rose__orbit__planet_[12]|ruby__hands__minute_hand|plat__case__ground)$/.test(m.name)) m.removeFromParent();
   const add = (geo, mat, parent, layer, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = shadow; m.userData.layer = layer; parent.add(m); (layers[layer] ??= []).push([m, 0]); return m; };
   const shell = M.plat, satin = metal(0xffffff, .30, 'none', { iri: 'case' }), bridge = metal(0xffffff, .16, 'none', { iri: 'case' });
-  add(lipGeo(), shell, root, 'bezel', false).receiveShadow = true; add(flankGeo(), satin, root, 'case'); add(boreGeo(), shell, root, 'case');
-  for (const y of [1, -1]) for (const x of [11.4, -13.1]) add(lugGeo(y, x), shell, root, 'case');
-  const inward = v => { const q = Math.hypot(v.x, v.y); if (q > 20) { const k = (q - SLIM) / q; v.x *= k; v.y *= k; } };
-  for (const m of by('rose__case__slide_travel')) bend(m, inward);
-  for (const m of by('plat__back__ground')) bend(m, v => { const q = Math.hypot(v.x, v.y); if (q > 20.05) { v.x *= 20.05 / q; v.y *= 20.05 / q; } });
-  for (const n of ['steel__case__ground', 'strap__case__ground']) for (const m of by(n)) bend(m, v => { v.y -= Math.sign(v.y) * SLIM; });
-  for (const n of ['rose__case__stem_pull', 'cabochon__case__stem_pull']) for (const m of by(n)) bend(m, v => { v.x -= SLIM; v.y *= .84; v.z *= .84; });
-  for (const m of by('steel__works__stem_pull')) bend(m, v => { if (v.x > 20) v.x -= SLIM; });
+  // 錶殼、指針、配重都直接用設計檔的零件:側面霧面,錶圈與錶耳以外的小件亮面
+  put('plat__case__ground', satin); for (const n of ['rose__bezel__ground', 'plat__back__ground']) put(n, shell); put('screw__back__ground', M.steel);
   const face = add(dialGeo(), M.steel, root, 'dial', false); face.receiveShadow = true;
-  const weights = [J.planet_1, J.planet_2].map(j => add(weightGeo(), M.steel, j, 'orbit'));
-  M.hand = metal(0xd9dce1, .12); const [hg, hk] = handGeo(9.7, 1.25, 2.6, 6.76, .30, 1.0), [mg, mk] = handGeo(15.0, 1.0, 3.0, 7.28, .28, .8);
-  hit.hands = [[hg, J.hour_hand], [hk, J.hour_hand], [mg, J.minute_hand], [mk, J.minute_hand]].map(([g, j]) => add(g, M.hand, j, 'hands'));
-  for (const n of ['rose__case__stem_pull', 'cabochon__case__stem_pull', 'rose__case__slide_travel']) put(n, shell);
-  { const glass = glassMat(.28); for (const m of meshes) if (m.userData.mat === 'crystal') m.material = glass; } U.uWing.value = wingMap();
+  const weights = [...by('weight__orbit__planet_1'), ...by('weight__orbit__planet_2')];
+  M.hand = metal(0xd9dce1, .12); 
+  hit.hands = meshes.filter(m => m.userData.mat === 'hand'); for (const m of hit.hands) m.material = M.hand;
+  for (const n of ['rose__case__stem_pull', 'rose__case__slide_travel']) put(n, shell);
+  { const glass = glassMat(.10); for (const m of meshes) if (m.userData.mat === 'crystal') m.material = glass; } U.uWing.value = wingMap();
   const index = meshes.filter(m => m.userData.mat === 'index').map(m => [m, m.scale.y]); for (const [m] of index) m.material = M.hand;
 
   const backdrop = (a, b, c) => { const k = document.createElement('canvas'); k.width = k.height = 512; const g = k.getContext('2d'), r = g.createRadialGradient(256, 215, 20, 256, 256, 370); r.addColorStop(0, a); r.addColorStop(.45, b); r.addColorStop(1, c); g.fillStyle = r; g.fillRect(0, 0, 512, 512); const t = new THREE.CanvasTexture(k); t.colorSpace = THREE.SRGBColorSpace; return t; };
