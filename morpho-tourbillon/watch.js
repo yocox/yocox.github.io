@@ -7,6 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { makeEnv, U, metal } from './materials.js';
 import { CASES, DIALS, fromHash, wardrobe } from './look.js';
+const { t, onChange } = window.words;   // 介面文字在 lang.js
 
 const $ = id => document.getElementById(id), RAD = Math.PI / 180, clamp = THREE.MathUtils.clamp, mod = (a, n) => ((a % n) + n) % n;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -43,7 +44,7 @@ const [kin, gltf] = await Promise.all([
   fetch('./kin.json').then(r => r.json()),
   (async () => {
     const r = await fetch('./watch.json'), rd = r.body.getReader(), parts = []; let n = 0;
-    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; load.textContent = `正在組裝機芯 ${(n / 1e6).toFixed(1)} MB`; }
+    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; load.textContent = `${t('loading')} ${(n / 1e6).toFixed(1)} MB`; }
     const b = atob(JSON.parse(await new Blob(parts).text()).glb), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
     return new GLTFLoader().parseAsync(u.buffer, '');
   })()
@@ -102,7 +103,7 @@ function announce() { // 以指針位置查出三支齒條實際落在哪一階;
   const m = Math.floor(minutes() + 1e-6), t = Math.floor(minutes() % 60 * 60), n = kin.near[t], h = mod(Math.floor(m / 60) + (n ? n[0] : 0), 12) || 12, q = n ? n[1] : Math.floor(m % 60 / 15), k = n ? n[2] : m % 15;
   return { h, q, m: k, hour: kin.hour[h - 1], lowQuarter: kin.lowQuarter[q], highQuarter: kin.highQuarter[q], minute: kin.minute[k] };
 }
-function chime() { if (R.phase !== 'rest') return; audio(); R.call = announce(); R.phase = 'wind'; R.t = 0; $('chime').disabled = true; say(`${R.call.h} 時 ${R.call.q} 刻 ${R.call.m} 分`); }
+function chime() { if (R.phase !== 'rest') return; audio(); R.call = announce(); R.phase = 'wind'; R.t = 0; $('chime').disabled = true; say('call', R.call.h, R.call.q, R.call.m); }
 const RACKS = [['hour', 'hour_trip_turn', 0], ['lowQuarter', 'low_quarter_trip_turn', 0], ['highQuarter', 'high_quarter_trip_turn', 1], ['minute', 'minute_trip_turn', 1]];
 const paceAt = a => 17.3 * Math.sqrt(1 + a / 540);   // 打簧軸轉速(度/秒):發條越鬆越慢,取自調速器動態模擬,12:59 約 15 秒
 function repeater(dt) {
@@ -154,7 +155,7 @@ const V = { yaw: -.42, pitch: -.5, dist: 135, tx: 0, ty: 0, tz: 0, ex: 0 }, G = 
 const VIEWS = { 正面: { yaw: 0, pitch: -.06, dist: 124 }, 斜側: { yaw: -.62, pitch: -.2, dist: 132 }, 陀飛輪: { yaw: .25, pitch: -.34, dist: 40, follow: true }, 機芯: { yaw: Math.PI - .22, pitch: .2, dist: 118, bare: true } };
 let follow = false, bare = false, idle = 0;
 const LIFTS = { crystal: 62, bezel: 47, hands: 40, chapter: 32, orbit: 21, gongs: 13, dial: 7, plate: 0, train: -8, works: -17, bridges: -28, back: -40, case: 0 };
-function view(n) { const v = VIEWS[n]; G.yaw = v.yaw + Math.round((V.yaw - v.yaw) / (2 * Math.PI)) * 2 * Math.PI; G.pitch = v.pitch; G.dist = v.dist; follow = !!v.follow; bare = !!v.bare; vel.x = vel.y = 0; idle = 0; for (const b of $('views').children) b.setAttribute('aria-pressed', b.textContent === n); }
+function view(n) { const v = VIEWS[n]; G.yaw = v.yaw + Math.round((V.yaw - v.yaw) / (2 * Math.PI)) * 2 * Math.PI; G.pitch = v.pitch; G.dist = v.dist; follow = !!v.follow; bare = !!v.bare; vel.x = vel.y = 0; idle = 0; for (const b of $('views').children) b.setAttribute('aria-pressed', b.dataset.t === n); }
 function place(dt) {
   if (!drag) { G.yaw += vel.x * dt; G.pitch += vel.y * dt; const k = Math.exp(-2.4 * dt); vel.x *= k; vel.y *= k; idle += dt; }
   const k = 1 - Math.exp(-dt * 9), s = 1 - Math.exp(-dt * 4.5); V.yaw += (G.yaw - V.yaw) * k; V.pitch += (G.pitch - V.pitch) * k; V.dist += (G.dist - V.dist) * s;
@@ -173,9 +174,9 @@ const cast = e => { pt.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / inner
 function pick(e) { cast(e); const f = Math.cos(watch.rotation.y) * Math.cos(watch.rotation.x) > 0; for (const k of ['crown', 'slide', 'hands']) { if (k === 'hands' && !f) continue; if (ray.intersectObjects(hit[k], false).length) return k; }
   if (f) { const a = local(e); if (a && a.r > 3 && a.r < 16) for (const [deg, w, len] of [[S.hand, 5, 16], [S.hand / 12, 7, 11]]) if (a.r < len && Math.abs(mod(a.a - 90 - deg + 180, 360) - 180) < w) return 'hands'; } return null; }
 function local(e) { cast(e); const n = new THREE.Vector3(0, 0, 1).applyQuaternion(watch.quaternion); plane.setFromNormalAndCoplanarPoint(n, n.clone().multiplyScalar(7.2)); const p = ray.ray.intersectPlane(plane, new THREE.Vector3()); if (!p) return null; watch.worldToLocal(p); return { a: Math.atan2(p.y, p.x) / RAD, r: Math.hypot(p.x, p.y) }; }
-function pull(on) { S.crownOut = on; $('crown').setAttribute('aria-pressed', on); $('crown').textContent = on ? '推回錶冠' : '拉出錶冠'; }
+function pull(on) { S.crownOut = on; $('crown').setAttribute('aria-pressed', on); $('crown').dataset.t = on ? 'crownIn' : 'crownOut'; $('crown').textContent = t($('crown').dataset.t); }
 function turnCrown(d) { if (S.crownOut) { d *= .3; S.setTurn += d; moveHands(d * 1.17); } else if (d > 0 && S.reserve < RESERVE) { const w = Math.min(d / 3.17647, (RESERVE - S.reserve) * 45); S.wind -= w; S.reserve = Math.min(RESERVE, S.reserve + w / 45); } }
-function moveHands(d) { if (R.phase !== 'rest') return say('報時中,先別動指針'); S.handBase += d; S.hand += d; show(); }
+function moveHands(d) { if (R.phase !== 'rest') return say('busyHands'); S.handBase += d; S.hand += d; show(); }
 canvas.addEventListener('pointerdown', e => {
   canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); if (ptrs.size === 2) { drag = null; pinch = gap(); return; }
   const k = pick(e); drag = { k, x: e.clientX, y: e.clientY, t: performance.now(), moved: 0, a: k === 'hands' ? local(e).a : 0, hour: k === 'hands' && nearHour(e) }; if (k === 'hands' && !S.crownOut) pull(true); vel.x = vel.y = 0; idle = 0; canvas.classList.add('grab');
@@ -197,18 +198,18 @@ const zoom = f => { G.dist = clamp(G.dist * f, 26, 260); idle = 0; };
 canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(e.deltaY * .0011)); }, { passive: false });
 canvas.addEventListener('keydown', e => { const k = { ArrowRight: 1, ArrowLeft: -1, ArrowUp: 60, ArrowDown: -60 }[e.key]; if (k) { e.preventDefault(); moveHands(-6 * k); } if (e.key === ' ') { e.preventDefault(); chime(); } });
 
-let noteT; const say = t => { $('note').textContent = t; clearTimeout(noteT); noteT = setTimeout(() => { $('note').textContent = HINT; }, 9000); };
-const HINT = '拖曳錶身轉動,拖曳指針或錶冠調時,推左下滑桿報時。'; $('note').textContent = HINT;
-let pm = null, shown = ''; const show = () => { const m = Math.floor(minutes() + 1e-6), h = Math.floor(m / 60); if (pm === null) pm = new Date().getHours() >= 12; if (shown !== '') { const was = +shown; if (was >= 660 && m < 60 || was < 60 && m >= 660) pm = !pm; } shown = String(m); const s = String(h + (pm ? 12 : 0)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); if (document.activeElement !== $('clock') && $('clock').value !== s) $('clock').value = s; $('pr').textContent = S.reserve > 0 ? `${S.reserve.toFixed(1)} 小時` : '已停,請轉錶冠'; };
-let glide = null; const goTo = (m, isPm) => { if (R.phase !== 'rest') return say('報時中,請稍候'); const d = mod(m - minutes() + 360, 720) - 360; pm = isPm; glide = { left: -d * 6, pm: isPm }; };
+let noteT; let said = ['hint']; const say = (...k) => { said = k; $('note').textContent = t(...k); clearTimeout(noteT); if (k[0] !== 'hint') noteT = setTimeout(say, 9000, 'hint'); };
+say('hint'); onChange(() => { $('note').textContent = t(...said); });
+let pm = null, shown = ''; const show = () => { const m = Math.floor(minutes() + 1e-6), h = Math.floor(m / 60); if (pm === null) pm = new Date().getHours() >= 12; if (shown !== '') { const was = +shown; if (was >= 660 && m < 60 || was < 60 && m >= 660) pm = !pm; } shown = String(m); const s = String(h + (pm ? 12 : 0)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); if (document.activeElement !== $('clock') && $('clock').value !== s) $('clock').value = s; $('pr').textContent = S.reserve > 0 ? t('hours', S.reserve.toFixed(1)) : t('stopped'); };
+let glide = null; const goTo = (m, isPm) => { if (R.phase !== 'rest') return say('busy'); const d = mod(m - minutes() + 360, 720) - 360; pm = isPm; glide = { left: -d * 6, pm: isPm }; };
 $('clock').addEventListener('change', e => { const [h, m] = e.target.value.split(':').map(Number); if (!isNaN(h)) goTo((h % 12) * 60 + m, h >= 12); });
 $('now').onclick = () => { const d = new Date(); goTo((d.getHours() % 12) * 60 + d.getMinutes() + d.getSeconds() / 60, d.getHours() >= 12); };
 $('crown').onclick = () => pull(!S.crownOut); $('chime').onclick = chime;
-const group = (id, names, on, first) => { for (const n of names) { const b = document.createElement('button'); b.textContent = n; b.setAttribute('aria-pressed', n === first); b.onclick = () => { for (const c of $(id).children) c.setAttribute('aria-pressed', c === b); on(n); }; $(id).append(b); } };
+const group = (id, names, on, first) => { for (const n of names) { const b = document.createElement('button'); b.dataset.t = n; b.textContent = t(n); b.setAttribute('aria-pressed', n === first); b.onclick = () => { for (const c of $(id).children) c.setAttribute('aria-pressed', c === b); on(n); }; $(id).append(b); } };
 group('views', Object.keys(VIEWS), view, '斜側');
 const looks = wardrobe({ scene, root, meshes, J, M, layers, hit }), pick2 = () => { const [c, d] = fromHash(); looks.shell(c); looks.dial(d); return [c, d]; }, [c0, d0] = pick2();
 group('cases', Object.keys(CASES), looks.shell, c0); group('dials', Object.keys(DIALS), looks.dial, d0);
-addEventListener('hashchange', () => { const now = pick2(); ['cases', 'dials'].forEach((g, i) => { for (const b of $(g).children) b.setAttribute('aria-pressed', b.textContent === now[i]); }); });
+addEventListener('hashchange', () => { const now = pick2(); ['cases', 'dials'].forEach((g, i) => { for (const b of $(g).children) b.setAttribute('aria-pressed', b.dataset.t === now[i]); }); });
 const SPEED = { '1/20': .05, 實速: 1, '60 倍': 60 }; group('speeds', Object.keys(SPEED), n => { S.speed = SPEED[n]; }, '實速');
 $('nm').oninput = e => { U.uPitch.value = +e.target.value; $('nmv').textContent = e.target.value + ' nm'; }; $('nm').oninput({ target: $('nm') });
 $('ex').oninput = e => { $('exv').textContent = e.target.value + '%'; }; $('ex').oninput({ target: $('ex') });

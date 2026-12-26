@@ -36,32 +36,35 @@ input[type=range]{width:100%;height:26px;margin:0;accent-color:var(--accent);cur
 #tune{display:none;position:fixed;right:16px;top:22px}
 #load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:var(--bg);transition:opacity .9s;font:500 20px "Noto Serif TC",serif;padding:24px}
 #load.off{opacity:0;pointer-events:none}
-@media(min-width:901px) and (max-width:1500px){#note{max-width:190px}}
-@media(max-width:900px){#tune{display:block}#side{top:74px;display:none}#side.open{display:grid}header{max-width:calc(100% - 130px)}#note{font-size:14px;max-width:300px}}
+@media(min-width:901px) and (max-width:1500px){header p{max-width:190px}}
+@media(max-width:900px){#tune{display:block}#side{top:74px;display:none}#side.open{display:grid}header{max-width:calc(100% - 200px)}#lang{position:fixed;right:112px;top:22px;margin:0;height:44px}#note{font-size:14px;max-width:300px}}
 @media(max-width:620px){#dock{gap:8px;padding-inline:12px}#dock>div{gap:5px}button{padding:0 11px}button.go{padding:0 16px}#views{flex-wrap:nowrap}#views button{padding:0 9px}input[type=time]{width:138px;font-size:16px;padding:0 8px}}
+#lang{pointer-events:auto;font-size:14px;color:var(--dim)}@media(min-width:901px){#lang{margin-top:10px;height:34px;padding:0 12px}}#lang:hover{color:var(--ink)}
+html[lang=en] .seg.s3 button{padding:0 2px}
 </style>
+<script src="./lang.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.176.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.176.0/examples/jsm/"}}</script>
 </head>
 <body>
-<canvas id="view" tabindex="0" aria-label="可旋轉的三維機械錶。方向鍵左右調整分鐘,上下調整小時,空白鍵報時。"></canvas>
-<header><h1>閃蝶</h1><p>行星陀飛輪・三問報時</p><p id="note" aria-live="polite"></p></header>
-<button id="tune" aria-expanded="false" aria-controls="side">調校</button>
-<section id="side" aria-label="調校">
-  <div><label for="nm">鱗片奈米週期 <output id="nmv"></output></label><input id="nm" type="range" min="420" max="1500" step="10" value="820"></div>
-  <div><label for="ex">拆解機芯 <output id="exv"></output></label><input id="ex" type="range" min="0" max="100" value="0"></div>
-  <div><span class="t">錶殼</span><div class="seg" id="cases"></div></div>
-  <div><span class="t">盤面</span><div class="seg" id="dials"></div></div>
-  <div><span class="t">走時速度</span><div class="seg s3" id="speeds"></div></div>
-  <div class="seg"><button id="lamp" aria-pressed="false">關燈夜光</button><button id="tick" aria-pressed="false">擒縱聲</button></div>
-  <div><span class="t" style="margin:0">動力儲存 <output id="pr"></output></span></div>
+<canvas id="view" tabindex="0" data-aria="canvas"></canvas>
+<header><h1 data-t="h1"></h1><p data-t="sub"></p><p id="note" aria-live="polite"></p><button id="lang" data-t="switch"></button></header>
+<button id="tune" aria-expanded="false" aria-controls="side" data-t="tune"></button>
+<section id="side" data-aria="tune">
+  <div><label for="nm"><span data-t="nm"></span> <output id="nmv"></output></label><input id="nm" type="range" min="420" max="1500" step="10" value="820"></div>
+  <div><label for="ex"><span data-t="ex"></span> <output id="exv"></output></label><input id="ex" type="range" min="0" max="100" value="0"></div>
+  <div><span class="t" data-t="case"></span><div class="seg" id="cases"></div></div>
+  <div><span class="t" data-t="dial"></span><div class="seg" id="dials"></div></div>
+  <div><span class="t" data-t="speed"></span><div class="seg s3" id="speeds"></div></div>
+  <div class="seg"><button id="lamp" aria-pressed="false" data-t="lamp"></button><button id="tick" aria-pressed="false" data-t="tick"></button></div>
+  <div><span class="t" style="margin:0"><span data-t="reserve"></span> <output id="pr"></output></span></div>
 </section>
 <div id="dock">
-  <div><input id="clock" type="time" aria-label="設定時間"><button id="now">現在時間</button></div>
-  <div><button id="crown" aria-pressed="false">拉出錶冠</button><button id="chime" class="go">三問報時</button></div>
-  <div id="views" role="group" aria-label="視角"></div>
+  <div><input id="clock" type="time" data-aria="setTime"><button id="now" data-t="now"></button></div>
+  <div><button id="crown" aria-pressed="false" data-t="crownOut"></button><button id="chime" class="go" data-t="chime"></button></div>
+  <div id="views" role="group" data-aria="views"></div>
 </div>
-<div id="load">正在組裝機芯</div>
-<script>addEventListener('error',e=>{const l=document.getElementById('load');if(!l.classList.contains('off'))l.textContent=location.protocol==='file:'?'瀏覽器不允許直接點開檔案載入三維程式。請在這個資料夾執行 py -m http.server,再開 http://localhost:8000':'載入失敗:'+(e.message||e.target.src||e.target.href||'未知錯誤')},true)</script>
+<div id="load"></div>
+<script>words.paint();document.getElementById('load').textContent=words.t('loading');document.getElementById('lang').onclick=()=>words.set(words.lang==='zh'?'en':'zh');addEventListener('error',e=>{const l=document.getElementById('load');if(!l.classList.contains('off'))l.textContent=location.protocol==='file:'?words.t('file'):words.t('failed')+(e.message||e.target.src||e.target.href||words.t('unknown'))},true)</script>
 <script type="module" src="./watch.js"></script>
 </body>
 </html>
