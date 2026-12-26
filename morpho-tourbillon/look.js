@@ -115,7 +115,7 @@ export const fromHash = () => { const [c, d] = location.hash.slice(1).split('-')
 export function wardrobe({ scene, root, meshes, J, M, layers, hit }) {
   const by = n => meshes.filter(m => m.name === n), put = (n, mat) => { for (const m of by(n)) m.material = mat; };
   const add = (geo, mat, parent, layer, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = shadow; m.userData.layer = layer; parent.add(m); (layers[layer] ??= []).push([m, 0]); return m; };
-  const shell = M.plat, satin = metal(0xffffff, .30, 'none', { iri: 'case' }), bridge = metal(0xffffff, .16, 'none', { iri: 'case' });
+  const shell = M.plat, satin = metal(0xffffff, .30, 'none', { iri: 'case', wall: true }), bridge = metal(0xffffff, .16, 'none', { iri: 'case' });
   // 錶殼、指針、配重都直接用設計檔的零件:側面霧面,錶圈與錶耳以外的小件亮面
   put('plat__case__ground', satin); for (const n of ['rose__bezel__ground', 'plat__back__ground']) put(n, shell); put('screw__back__ground', M.steel);
   const face = add(dialGeo(), M.steel, root, 'dial', false); face.receiveShadow = true;

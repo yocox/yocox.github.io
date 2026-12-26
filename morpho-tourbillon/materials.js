@@ -74,8 +74,8 @@ export function metal(color, rough, finish = 'none', o = {}) {
   const m = new THREE.MeshPhysicalMaterial({ color, metalness: o.metalness ?? 1, roughness: rough, envMapIntensity: o.env ?? 1.15, clearcoat: o.clearcoat ?? 0, clearcoatRoughness: .04, emissive: o.emissive ?? 0, emissiveIntensity: o.ei ?? 1, side: o.side ?? THREE.FrontSide });
   // 錶殼側面:每個像素直接用設計曲線(指數 3.2 的超橢圓)算出曲面方向;匯出網格的法線有約 2.5 度雜訊
   const caseSide = o.iri !== 'case' ? '' : `{float r=length(vO.xy),up=step(0.,vO.z),a=mix(.9,1.35,up),h=mix(2.72,2.14,up),y=clamp(mix(-2.545-vO.z,vO.z-3.655,up)/h,0.,1.),x=pow(max(1.-pow(y,3.2),1e-6),.3125);
-    if(abs(r-20.9+a-a*x)<.10&&r>19.6){vec2 q=normalize(vec2(pow(x,2.2)/a,pow(y,2.2)/h));vec3 e=vec3(vO.xy/r*q.x,q.y*(up*2.-1.));normal=normalize(mix(normal,normalize(normalMatrix*e),smoothstep(.93,.97,dot(normalize(vON),e))));}}`;
-  hook(m, 'm' + finish + (o.iri || ''), `${caseSide}
+    if(abs(r-20.9+a-a*x)<.10&&r>19.6){vec2 q=normalize(vec2(pow(x,2.2)/a,pow(y,2.2)/h));vec3 e=vec3(vO.xy/r*q.x,q.y*(up*2.-1.));normal=normalize(mix(normal,normalize(normalMatrix*e),smoothstep(${o.wall ? '.985,.998' : '.93,.97'},dot(normalize(vON),e))));nonPerturbedNormal=normal;}}`;
+  hook(m, 'm' + finish + (o.iri || '') + (o.wall ? 'wall' : ''), `${caseSide}
     vec3 nO=normalize(vON);vec3 d=vec3(0.);
     float flatK=smoothstep(.93,.985,abs(nO.z));
     if(flatK>0.){${FINISH[finish]}}
