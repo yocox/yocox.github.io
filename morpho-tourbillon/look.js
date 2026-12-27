@@ -104,7 +104,7 @@ function wingMap() {
 
 /* ---------- 零件 ---------- */
 const lathe = (pts, seg = 256) => { const g = new THREE.LatheGeometry([...pts].reverse().map(p => new THREE.Vector2(...p)), seg); g.rotateX(Math.PI / 2); return g; };
-const dialGeo = () => { const g = new THREE.RingGeometry(4.6, 16.2, 240, 24); g.translate(0, 0, .21); return g; };
+const dialGeo = () => { const g = new THREE.RingGeometry(4.6, 16.4, 240, 24); g.translate(0, 0, .21); return g; };
 const leather = color => { const m = new THREE.MeshPhysicalMaterial({ color, roughness: .72, envMapIntensity: .45, specularIntensity: .5 }); hook(m, 'leather', `{float n=vn(vO.xz*3.2+vO.y*2.1,1e4)-.5,k=vn(vO.xz*7.+vO.y*5.,1e4)-.5;normal=normalize(normal+normalMatrix*vec3(n,0.,k)*.10);diffuseColor.rgb*=.9+.25*n;}`); return m; };
 
 export const CASES = { 白金: ['white', 0xd2d5da, .14], 玫瑰金: ['rose', 0xe3a88d, .13], 虹彩: ['iris', 0xb9bcc8, .16], 紫金: ['purple', 0x85607f, .16] };
