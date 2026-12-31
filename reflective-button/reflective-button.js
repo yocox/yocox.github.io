@@ -7,6 +7,9 @@
  */
 (() => {
   const DEFAULTS = {
+    // 平面部分照到的範圍，佔鏡頭畫面寬度的比例。平面鏡照到的寬度約是鏡子的 2 倍：
+    // 10cm 的按鈕、人在 60cm 外 → 約 20cm，而鏡頭在那個距離約拍到 80cm 寬
+    view: 0.25,
     blur: 2.3,         // 鏡面霧度（模糊半徑）
     bevel: 25,         // 邊緣彎曲的寬度，px
     distortion: 150,   // 邊緣扭曲強度，px
@@ -14,7 +17,8 @@
     fingerWidth: 86,   // 指紋寬度，px
   };
   const PAD = 70;                 // 按鈕外留給陰影的空間，px
-  const ENV = [384, 216];         // 反射影像解析度
+  const ENV = [640, 360];         // 反射影像解析度
+  const SPAN = 1.9;               // 反射影像是按鈕的幾倍寬，多的部分留給彎曲的邊緣
   const ENV_WIDE = [96, 54];      // 漫射用的低解析度版本
   const FINGER = [256, 344];      // 指紋貼圖解析度
   const FINGER_STEPS = 14;
@@ -51,12 +55,13 @@
   uniform sampler2D uVideo;
   uniform bool uHasVideo;
   uniform vec2 uCrop, uRes, uLook;
+  uniform float uView;
   float box(vec2 p, vec2 c, vec2 h, float s) {
     vec2 d = abs(p - c) - h;
     return ramp(s, -s, max(d.x, d.y));
   }
   void main() {
-    vec2 uv = gl_FragCoord.xy / uRes;
+    vec2 uv = vec2(0.5, 0.55) + (gl_FragCoord.xy / uRes - 0.5) * uView;
     if (uHasVideo) {
       vec2 v = (vec2(1.0 - uv.x, uv.y) - 0.5) * uCrop + 0.5;
       o = vec4(texture(uVideo, v).rgb, 1);
@@ -153,14 +158,14 @@
   const MAIN_FRAG = HEAD + `
   uniform sampler2D uEnv, uWide, uText, uPrints;
   uniform vec2 uSize, uPointer;
-  uniform float uDpr, uPad, uBevel, uDistort, uDisperse, uPress, uWipe;
+  uniform float uDpr, uPad, uBevel, uDistort, uDisperse, uPress, uWipe, uSpan;
 
   float pill(vec2 p) {
     vec2 h = 0.5 * uSize; float r = min(h.x, h.y);
     vec2 q = abs(p) - h + r;
     return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
   }
-  vec2 envUv(vec2 p) { return vec2(0.5, 0.55) + p / (uSize.x * 1.12) * vec2(1.0, 16.0 / 9.0); }
+  vec2 envUv(vec2 p) { return 0.5 + p / (uSize.x * uSpan) * vec2(1.0, 16.0 / 9.0); }
   float text(vec2 p) { return texture(uText, p / uSize + 0.5).r; }
   float prints(vec2 p) { return texture(uPrints, p / uSize + 0.5).r; }
   float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
@@ -562,14 +567,15 @@
       }
       this._draw(this.prog.env, this.env[1], {
         uVideo: this.videoTex, uHasVideo: !!video, uCrop: crop, uRes: ENV, uLook: this.look,
+        uView: opt.view * SPAN,
       });
       this._blur(this.env[1].tex, this.env, opt.blur);
-      this._blur(this.env[1].tex, this.wide, 4);
+      this._blur(this.env[1].tex, this.wide, 2.5);
 
       this._draw(this.prog.main, null, {
         uEnv: this.env[1].tex, uWide: this.wide[1].tex, uText: this.textTex, uPrints: this.prints.tex,
         uSize: [w, h], uPointer: this.pointer, uDpr: dpr, uPad: PAD, uBevel: opt.bevel,
-        uDistort: opt.distortion, uDisperse: opt.dispersion, uPress: this.press, uWipe: wipe,
+        uDistort: opt.distortion, uDisperse: opt.dispersion, uPress: this.press, uWipe: wipe, uSpan: SPAN,
       });
     }
   }
