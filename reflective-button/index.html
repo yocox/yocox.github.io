@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reflective Button</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    place-items: center;
+    overflow: hidden;
+    color: #55534e;
+    background: radial-gradient(ellipse at 55% 40%, #dedcd6, #cbc8c1 55%, #aeaaa3) #cbc8c1;
+    font: 13px/1.5 "Segoe UI", "Helvetica Neue", "Microsoft JhengHei", "PingFang TC", sans-serif;
+  }
+
+  .reflective {
+    position: relative;
+    width: min(380px, 80vw);
+    height: 128px;
+    border: 0;
+    border-radius: 999px;
+    padding: 0;
+    font: 400 52px/1 "Segoe UI", "Helvetica Neue", Roboto, Arial, sans-serif;
+    color: #33373a;
+    /* 沒有 WebGL2 時的退路 */
+    background: linear-gradient(#a4a8aa, #7d8285);
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: none;
+  }
+  .reflective.is-live { background: none; color: transparent; }
+  .reflective canvas { position: absolute; pointer-events: none; }
+  .reflective:focus { outline: none; }
+  .reflective:focus-visible { outline: 2px solid #46606e; outline-offset: 7px; }
+
+  footer {
+    display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: center; justify-content: center;
+    min-height: 72px; padding: 0 20px;
+  }
+  footer button {
+    font: inherit; color: inherit; background: none; border: 0; padding: 8px 2px;
+    cursor: pointer; text-decoration: underline; text-underline-offset: 4px;
+    text-decoration-color: #55534e66;
+  }
+  footer button:hover { color: #22211f; }
+  footer button:focus-visible { outline: 2px solid #46606e; }
+</style>
+</head>
+<body>
+  <button class="reflective" id="btn" type="button">Button</button>
+  <footer>
+    <button type="button" id="camera">開啟鏡頭</button>
+    <button type="button" id="wipe">擦乾淨</button>
+    <span id="status" role="status"></span>
+  </footer>
+
+<script src="reflective-button.js"></script>
+<script>
+  const button = new ReflectiveButton(document.getElementById('btn'));
+  const cameraBtn = document.getElementById('camera');
+  const status = document.getElementById('status');
+
+  async function openCamera() {
+    cameraBtn.disabled = true;
+    status.textContent = '';
+    try {
+      await button.startCamera();
+    } catch (err) {
+      status.textContent = err.name === 'NotAllowedError'
+        ? '鏡頭未授權，目前反射的是虛擬房間'
+        : '鏡頭無法使用，目前反射的是虛擬房間';
+    }
+    cameraBtn.disabled = false;
+    cameraBtn.textContent = button.cameraOn ? '關閉鏡頭' : '開啟鏡頭';
+  }
+
+  cameraBtn.onclick = () => {
+    if (!button.cameraOn) return openCamera();
+    button.stopCamera();
+    cameraBtn.textContent = '開啟鏡頭';
+  };
+  document.getElementById('wipe').onclick = () => button.wipe();
+  openCamera();
+</script>
+</body>
+</html>
